@@ -44,4 +44,8 @@ class Salon extends Model
     {
         return $this->hasMany(SalonService::class);
     }
+    public function staff()
+{
+    return $this->hasMany(SalonStaff::class);
+}
 }

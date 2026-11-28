@@ -34,12 +34,12 @@
                                     "email": {
                                         "description": "Only for type 0",
                                         "type": "string",
-                                        "example": "owner@salon.com"
+                                        "example": "naveenkarthick@skyraan.com"
                                     },
                                     "password": {
                                         "description": "Only for type 0",
                                         "type": "string",
-                                        "example": "Salon@1234"
+                                        "example": "Naveen@12345"
                                     },
                                     "social_id": {
                                         "description": "Type 1: Google ID, type 2: Apple ID",
@@ -101,7 +101,7 @@
                                 "properties": {
                                     "email": {
                                         "type": "string",
-                                        "example": "owner@salon.com"
+                                        "example": "naveenkarthick@skyraan.com"
                                     },
                                     "otp": {
                                         "type": "string",
@@ -141,7 +141,7 @@
                                 "properties": {
                                     "email": {
                                         "type": "string",
-                                        "example": "owner@salon.com"
+                                        "example": "naveenkarthick@skyraan.com"
                                     }
                                 },
                                 "type": "object"
@@ -185,12 +185,12 @@
                                     "email": {
                                         "description": "Only for type 0",
                                         "type": "string",
-                                        "example": "owner@salon.com"
+                                        "example": "naveenkarthick@skyraan.com"
                                     },
                                     "password": {
                                         "description": "Only for type 0",
                                         "type": "string",
-                                        "example": "Salon@1234"
+                                        "example": "Naveen@12345"
                                     },
                                     "social_id": {
                                         "description": "Type 1: Google ID, type 2: Apple ID",
@@ -254,7 +254,7 @@
                                 "properties": {
                                     "email": {
                                         "type": "string",
-                                        "example": "owner@salon.com"
+                                        "example": "naveenkarthick@skyraan.com"
                                     }
                                 },
                                 "type": "object"
@@ -288,7 +288,7 @@
                                 "properties": {
                                     "email": {
                                         "type": "string",
-                                        "example": "owner@salon.com"
+                                        "example": "naveenkarthick@skyraan.com"
                                     },
                                     "otp": {
                                         "type": "string",
@@ -331,7 +331,7 @@
                                 "properties": {
                                     "email": {
                                         "type": "string",
-                                        "example": "owner@salon.com"
+                                        "example": "naveenkarthick@skyraan.com"
                                     },
                                     "reset_token": {
                                         "description": "Returned by forgot-password/verify",
@@ -339,11 +339,11 @@
                                     },
                                     "password": {
                                         "type": "string",
-                                        "example": "Salon@1234"
+                                        "example": "Naveen@12345"
                                     },
                                     "password_confirmation": {
                                         "type": "string",
-                                        "example": "Salon@1234"
+                                        "example": "Naveen@12345"
                                     }
                                 },
                                 "type": "object"
@@ -859,7 +859,7 @@
                 "tags": [
                     "Partner Services"
                 ],
-                "summary": "Services tab (search, category chip, status filter)",
+                "summary": "Services tab: search, filter and sort",
                 "operationId": "partnerServiceList",
                 "parameters": [
                     {
@@ -878,23 +878,69 @@
                         }
                     },
                     {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Recently Added / Oldest First / Price Low to High / Price High to Low",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "recent",
+                                "oldest",
+                                "price_asc",
+                                "price_desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "for_whom",
+                        "in": "query",
+                        "description": "Comma separated: men,women,kids,everyone",
+                        "schema": {
+                            "type": "string",
+                            "example": "women,men"
+                        }
+                    },
+                    {
                         "name": "category_id",
                         "in": "query",
-                        "description": "Salon category id (from the categories API)",
+                        "description": "Comma separated salon category ids (from the categories API)",
                         "schema": {
-                            "type": "integer"
+                            "type": "string",
+                            "example": "1,2"
+                        }
+                    },
+                    {
+                        "name": "duration",
+                        "in": "query",
+                        "description": "Comma separated: under_30, 30_60, over_60",
+                        "schema": {
+                            "type": "string",
+                            "example": "30_60"
+                        }
+                    },
+                    {
+                        "name": "min_price",
+                        "in": "query",
+                        "schema": {
+                            "type": "number",
+                            "example": 100
+                        }
+                    },
+                    {
+                        "name": "max_price",
+                        "in": "query",
+                        "schema": {
+                            "type": "number",
+                            "example": 50000
                         }
                     },
                     {
                         "name": "status",
                         "in": "query",
+                        "description": "Comma separated: active,hidden. Both or empty = all",
                         "schema": {
                             "type": "string",
-                            "enum": [
-                                "all",
-                                "active",
-                                "hidden"
-                            ]
+                            "example": "hidden"
                         }
                     },
                     {
@@ -1282,6 +1328,463 @@
                     }
                 ]
             }
+        },
+        "/api/partner/salons/{salon}/staff-roles": {
+            "get": {
+                "tags": [
+                    "Partner Staff"
+                ],
+                "summary": "Get salon-specific staff roles",
+                "operationId": "partnerStaffRoles",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Staff roles"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/staff": {
+            "get": {
+                "tags": [
+                    "Partner Staff"
+                ],
+                "summary": "Staff list (search, Active / Inactive filter)",
+                "operationId": "partnerStaffList",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Name or role",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "all",
+                                "active",
+                                "inactive"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "example": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated staff"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Staff"
+                ],
+                "summary": "Create staff (all 4 steps in one call)",
+                "operationId": "partnerStaffCreate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "role",
+                                    "gender",
+                                    "service_ids",
+                                    "working_hours"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Jasmine Rose"
+                                    },
+                                    "role": {
+                                        "description": "Role ID from salon_staff_roles table",
+                                        "type": "integer",
+                                        "example": 2
+                                    },
+                                    "other_role": {
+                                        "description": "Required only when selected role is Others",
+                                        "type": "string",
+                                        "example": "Senior Colorist",
+                                        "nullable": true
+                                    },
+                                    "gender": {
+                                        "type": "string",
+                                        "example": "women",
+                                        "enum": [
+                                            "men",
+                                            "women"
+                                        ]
+                                    },
+                                    "phone": {
+                                        "type": "string",
+                                        "example": "9988776655",
+                                        "nullable": true
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "example": "jasmine@gmail.com",
+                                        "nullable": true
+                                    },
+                                    "photo": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "service_ids": {
+                                        "description": "JSON string. Real app sends service_ids[]=1&service_ids[]=2",
+                                        "type": "string",
+                                        "example": "[1,2,3]"
+                                    },
+                                    "working_hours": {
+                                        "description": "JSON string containing 7 days. Must fit inside salon timings.",
+                                        "type": "string",
+                                        "example": "[{\"day\":\"monday\",\"is_open\":1,\"opening_time\":\"09:00\",\"closing_time\":\"22:00\"},{\"day\":\"tuesday\",\"is_open\":1,\"opening_time\":\"09:00\",\"closing_time\":\"22:00\"},{\"day\":\"wednesday\",\"is_open\":1,\"opening_time\":\"09:00\",\"closing_time\":\"22:00\"},{\"day\":\"thursday\",\"is_open\":1,\"opening_time\":\"09:00\",\"closing_time\":\"22:00\"},{\"day\":\"friday\",\"is_open\":1,\"opening_time\":\"09:00\",\"closing_time\":\"22:00\"},{\"day\":\"saturday\",\"is_open\":0},{\"day\":\"sunday\",\"is_open\":0}]"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Staff added"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    },
+                    "422": {
+                        "description": "Validation error / role or timing mismatch"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/staff/{staff}": {
+            "get": {
+                "tags": [
+                    "Partner Staff"
+                ],
+                "summary": "Staff details (basic info, working hours, assigned services)",
+                "operationId": "partnerStaffShow",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "staff",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Staff"
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Staff"
+                ],
+                "summary": "Edit staff (send only the fields that changed; services and working hours are replaced when sent)",
+                "operationId": "partnerStaffUpdate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "staff",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Jasmine Rose"
+                                    },
+                                    "role": {
+                                        "description": "Salon staff role ID from salon_staff_roles",
+                                        "type": "integer",
+                                        "example": 2
+                                    },
+                                    "other_role": {
+                                        "description": "Required only when selected role is Others",
+                                        "type": "string",
+                                        "example": "Senior Colorist",
+                                        "nullable": true
+                                    },
+                                    "gender": {
+                                        "type": "string",
+                                        "enum": [
+                                            "men",
+                                            "women"
+                                        ]
+                                    },
+                                    "phone": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "photo": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "service_ids": {
+                                        "description": "JSON array of service IDs",
+                                        "type": "string"
+                                    },
+                                    "working_hours": {
+                                        "description": "JSON array containing 7 days",
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Changes saved"
+                    },
+                    "404": {
+                        "description": "Staff or salon not found"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Partner Staff"
+                ],
+                "summary": "Delete staff permanently",
+                "operationId": "partnerStaffDelete",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "staff",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted"
+                    },
+                    "409": {
+                        "description": "Has upcoming bookings"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/staff/{staff}/status": {
+            "patch": {
+                "tags": [
+                    "Partner Staff"
+                ],
+                "summary": "Activate / Deactivate staff with reason and leave dates",
+                "operationId": "partnerStaffStatus",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "staff",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "is_active"
+                                ],
+                                "properties": {
+                                    "is_active": {
+                                        "description": "1 = Active, 0 = Inactive",
+                                        "type": "integer",
+                                        "example": 0,
+                                        "enum": [
+                                            0,
+                                            1
+                                        ]
+                                    },
+                                    "reason_id": {
+                                        "description": "Required when inactive. ID from staff_inactive_reasons",
+                                        "type": "integer",
+                                        "example": 7
+                                    },
+                                    "other_reason": {
+                                        "description": "Required only when selected reason is Other",
+                                        "type": "string",
+                                        "example": "Staff relocating to another city",
+                                        "nullable": true
+                                    },
+                                    "leave_start_date": {
+                                        "description": "Required when reason requires dates (Y-m-d)",
+                                        "type": "string",
+                                        "format": "date",
+                                        "example": "2026-12-01"
+                                    },
+                                    "leave_end_date": {
+                                        "description": "Required when reason requires dates (Y-m-d)",
+                                        "type": "string",
+                                        "format": "date",
+                                        "example": "2026-12-05"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated"
+                    },
+                    "404": {
+                        "description": "Salon or staff not found"
+                    },
+                    "409": {
+                        "description": "Staff has upcoming bookings"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
         }
     },
     "components": {
@@ -1306,6 +1809,10 @@
         {
             "name": "Partner Salon Setup",
             "description": "Partner Salon Setup"
+        },
+        {
+            "name": "Partner Staff",
+            "description": "Partner Staff"
         }
     ]
 }

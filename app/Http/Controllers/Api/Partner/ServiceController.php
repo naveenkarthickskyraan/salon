@@ -83,13 +83,18 @@ class ServiceController extends Controller
         path: '/api/partner/salons/{salon}/services',
         operationId: 'partnerServiceList',
         tags: ['Partner Services'],
-        summary: 'Services tab (search, category chip, status filter)',
+        summary: 'Services tab: search, filter and sort',
         security: [['sanctum' => []]],
         parameters: [
             new OA\Parameter(name: 'salon', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'search', in: 'query', schema: new OA\Schema(type: 'string')),
-            new OA\Parameter(name: 'category_id', in: 'query', description: 'Salon category id (from the categories API)', schema: new OA\Schema(type: 'integer')),
-            new OA\Parameter(name: 'status', in: 'query', schema: new OA\Schema(type: 'string', enum: ['all', 'active', 'hidden'])),
+            new OA\Parameter(name: 'sort', in: 'query', description: 'Recently Added / Oldest First / Price Low to High / Price High to Low', schema: new OA\Schema(type: 'string', enum: ['recent', 'oldest', 'price_asc', 'price_desc'])),
+            new OA\Parameter(name: 'for_whom', in: 'query', description: 'Comma separated: men,women,kids,everyone', schema: new OA\Schema(type: 'string', example: 'women,men')),
+            new OA\Parameter(name: 'category_id', in: 'query', description: 'Comma separated salon category ids (from the categories API)', schema: new OA\Schema(type: 'string', example: '1,2')),
+            new OA\Parameter(name: 'duration', in: 'query', description: 'Comma separated: under_30, 30_60, over_60', schema: new OA\Schema(type: 'string', example: '30_60')),
+            new OA\Parameter(name: 'min_price', in: 'query', schema: new OA\Schema(type: 'number', example: 100)),
+            new OA\Parameter(name: 'max_price', in: 'query', schema: new OA\Schema(type: 'number', example: 50000)),
+            new OA\Parameter(name: 'status', in: 'query', description: 'Comma separated: active,hidden. Both or empty = all', schema: new OA\Schema(type: 'string', example: 'hidden')),
             new OA\Parameter(name: 'per_page', in: 'query', schema: new OA\Schema(type: 'integer', example: 20)),
         ],
         responses: [new OA\Response(response: 200, description: 'Paginated services'), new OA\Response(response: 404, description: 'Salon not found')]
@@ -99,20 +104,59 @@ class ServiceController extends Controller
         $salon = $this->ownedSalon($request, $salon);
 
         $request->validate([
-            'search'      => 'nullable|string|max:100',
-            'category_id' => 'nullable|integer',
-            'status'      => 'nullable|in:all,active,hidden',
-            'per_page'    => 'nullable|integer|min:1|max:50',
+            'search'    => 'nullable|string|max:100',
+            'sort'      => 'nullable|in:recent,oldest,price_asc,price_desc',
+            'min_price' => 'nullable|numeric|min:0',
+            'max_price' => 'nullable|numeric|min:0',
+            'per_page'  => 'nullable|integer|min:1|max:50',
         ]);
 
-        $services = $salon->services()
+        $categoryIds = array_values(array_filter($this->listParam($request, 'category_id'), 'is_numeric'));
+        $forWhom     = array_values(array_intersect($this->listParam($request, 'for_whom'), array_keys(SalonService::FOR_WHOM)));
+        $durations   = array_values(array_intersect($this->listParam($request, 'duration'), ['under_30', '30_60', 'over_60']));
+        $statuses    = array_values(array_intersect($this->listParam($request, 'status'), ['active', 'hidden']));
+
+        $query = $salon->services()
             ->with(['category'])
             ->when($request->filled('search'), fn ($q) => $q->where('name', 'like', '%' . addcslashes($request->search, '%_\\') . '%'))
-            ->when($request->filled('category_id'), fn ($q) => $q->where('salon_category_id', $request->category_id))
-            ->when($request->status === 'active', fn ($q) => $q->where('is_active', true))
-            ->when($request->status === 'hidden', fn ($q) => $q->where('is_active', false))
-            ->latest('id')
-            ->paginate($request->integer('per_page', 20));
+            ->when($categoryIds, fn ($q) => $q->whereIn('salon_category_id', $categoryIds))
+            ->when($forWhom, fn ($q) => $q->whereIn('for_whom', $forWhom))
+            ->when($durations, function ($q) use ($durations) {
+                $q->where(function ($w) use ($durations) {
+                    foreach ($durations as $bucket) {
+                        if ($bucket === 'under_30') {
+                            $w->orWhere('duration_minutes', '<', 30);
+                        } elseif ($bucket === '30_60') {
+                            $w->orWhereBetween('duration_minutes', [30, 60]);
+                        } else {
+                            $w->orWhere('duration_minutes', '>', 60);
+                        }
+                    }
+                });
+            })
+            ->when($request->filled('min_price'), fn ($q) => $q->where('price', '>=', $request->min_price))
+            ->when($request->filled('max_price'), fn ($q) => $q->where('price', '<=', $request->max_price));
+
+        // Active and Hidden both ticked (or none) means no status filter
+        if (count($statuses) === 1) {
+            $query->where('is_active', $statuses[0] === 'active');
+        }
+
+        switch ($request->input('sort', 'recent')) {
+            case 'oldest':
+                $query->orderBy('id');
+                break;
+            case 'price_asc':
+                $query->orderBy('price')->orderBy('id');
+                break;
+            case 'price_desc':
+                $query->orderByDesc('price')->orderByDesc('id');
+                break;
+            default:
+                $query->orderByDesc('id');
+        }
+
+        $services = $query->paginate($request->integer('per_page', 20));
 
         return response()->json([
             'status' => true,
@@ -423,6 +467,18 @@ class ServiceController extends Controller
     /* ------------------------------------------------------------------
      | Helpers
      * ------------------------------------------------------------------ */
+
+    /** Accepts "a,b,c" or an array (a[]=1&a[]=2) and returns a clean list of strings. */
+    private function listParam(Request $request, string $key): array
+    {
+        $value = $request->input($key);
+        $items = is_array($value) ? $value : explode(',', (string) $value);
+
+        return array_values(array_filter(
+            array_map(fn ($v) => trim((string) $v), array_filter($items, 'is_scalar')),
+            fn ($v) => $v !== ''
+        ));
+    }
 
     private function validated(Request $request, bool $update, int $salonId): array
     {

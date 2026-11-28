@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\Partner\CategoryController;
 use App\Http\Controllers\Api\Partner\SalonOtpController;
 use App\Http\Controllers\Api\Partner\SalonSetupController;
 use App\Http\Controllers\Api\Partner\ServiceController;
+use App\Http\Controllers\Api\Partner\StaffController;
+
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('partner')->group(function () {
@@ -39,5 +41,13 @@ Route::prefix('partner')->group(function () {
             Route::get('categories', [CategoryController::class, 'index']);
             Route::delete('categories/{category}', [CategoryController::class, 'destroy']);
         });
+
+        Route::get('salons/{salon}/staff-roles',[StaffController::class, 'roles']);      
+        Route::get('salons/{salon}/staff', [StaffController::class, 'index']);
+        Route::post('salons/{salon}/staff', [StaffController::class, 'store']);
+        Route::get('salons/{salon}/staff/{staff}', [StaffController::class, 'show']);
+        Route::post('salons/{salon}/staff/{staff}', [StaffController::class, 'update']);
+        Route::patch('salons/{salon}/staff/{staff}/status', [StaffController::class, 'status']);
+        Route::delete('salons/{salon}/staff/{staff}', [StaffController::class, 'destroy']);
     });
 });

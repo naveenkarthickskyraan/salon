@@ -89,8 +89,8 @@ class AuthController extends Controller
         required: ['register_type'],
         properties: [
             new OA\Property(property: 'register_type', type: 'integer', enum: [0, 1, 2], example: 0, description: '0 = email, 1 = google, 2 = apple'),
-            new OA\Property(property: 'email', type: 'string', example: 'owner@salon.com', description: 'Only for type 0'),
-            new OA\Property(property: 'password', type: 'string', example: 'Salon@1234', description: 'Only for type 0'),
+            new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com', description: 'Only for type 0'),
+            new OA\Property(property: 'password', type: 'string', example: 'Naveen@12345', description: 'Only for type 0'),
             new OA\Property(property: 'social_id', type: 'string', description: 'Type 1: Google ID, type 2: Apple ID'),
             new OA\Property(property: 'token', type: 'string', description: 'Type 1: Google access_token, type 2: Apple identity_token'),
             new OA\Property(property: 'device_id', type: 'string'),
@@ -184,7 +184,7 @@ public function register(Request $request)
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email', 'otp'],
             properties: [
-                new OA\Property(property: 'email', type: 'string', example: 'owner@salon.com'),
+                new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com'),
                 new OA\Property(property: 'otp', type: 'string', example: '1234'),
             ]
         )),
@@ -219,7 +219,7 @@ public function register(Request $request)
         summary: 'Resend verification code',
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email'],
-            properties: [new OA\Property(property: 'email', type: 'string', example: 'owner@salon.com')]
+            properties: [new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com')]
         )),
         responses: [new OA\Response(response: 200, description: 'Code sent')]
     )]
@@ -248,8 +248,8 @@ public function register(Request $request)
         required: ['login_type'],
         properties: [
             new OA\Property(property: 'login_type', type: 'integer', enum: [0, 1, 2], example: 0, description: '0 = email, 1 = google, 2 = apple'),
-            new OA\Property(property: 'email', type: 'string', example: 'owner@salon.com', description: 'Only for type 0'),
-            new OA\Property(property: 'password', type: 'string', example: 'Salon@1234', description: 'Only for type 0'),
+            new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com', description: 'Only for type 0'),
+            new OA\Property(property: 'password', type: 'string', example: 'Naveen@12345', description: 'Only for type 0'),
             new OA\Property(property: 'social_id', type: 'string', description: 'Type 1: Google ID, type 2: Apple ID'),
             new OA\Property(property: 'token', type: 'string', description: 'Type 1: Google access_token, type 2: Apple identity_token'),
             new OA\Property(property: 'device_id', type: 'string'),
@@ -332,7 +332,7 @@ public function login(Request $request)
         summary: 'Send reset code to email',
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email'],
-            properties: [new OA\Property(property: 'email', type: 'string', example: 'owner@salon.com')]
+            properties: [new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com')]
         )),
         responses: [new OA\Response(response: 200, description: 'Code sent')]
     )]
@@ -356,7 +356,7 @@ public function login(Request $request)
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email', 'otp'],
             properties: [
-                new OA\Property(property: 'email', type: 'string', example: 'owner@salon.com'),
+                new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com'),
                 new OA\Property(property: 'otp', type: 'string', example: '1234'),
             ]
         )),
@@ -393,10 +393,10 @@ public function login(Request $request)
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email', 'reset_token', 'password', 'password_confirmation'],
             properties: [
-                new OA\Property(property: 'email', type: 'string', example: 'owner@salon.com'),
+                new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com'),
                 new OA\Property(property: 'reset_token', type: 'string', description: 'Returned by forgot-password/verify'),
-                new OA\Property(property: 'password', type: 'string', example: 'Salon@1234'),
-                new OA\Property(property: 'password_confirmation', type: 'string', example: 'Salon@1234'),
+                new OA\Property(property: 'password', type: 'string', example: 'Naveen@12345'),
+                new OA\Property(property: 'password_confirmation', type: 'string', example: 'Naveen@12345'),
             ]
         )),
         responses: [
