@@ -490,6 +490,343 @@
                 ]
             }
         },
+        "/api/partner/salons/{salon}/clients": {
+            "get": {
+                "tags": [
+                    "Partner Clients"
+                ],
+                "summary": "My Clients: search + filter (gender, customer, status)",
+                "operationId": "partnerClientList",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Client name or mobile number",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "gender",
+                        "in": "query",
+                        "description": "Comma separated: male,female",
+                        "schema": {
+                            "type": "string",
+                            "example": "female"
+                        }
+                    },
+                    {
+                        "name": "customer",
+                        "in": "query",
+                        "description": "Comma separated: online,manual",
+                        "schema": {
+                            "type": "string",
+                            "example": "manual"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Comma separated: active,inactive. Both or empty = all",
+                        "schema": {
+                            "type": "string",
+                            "example": "active"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "example": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated clients"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Clients"
+                ],
+                "summary": "Add a client (saved in customers and linked to this salon, customer_by = manual)",
+                "operationId": "partnerClientCreate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "mobile",
+                                    "gender"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Madonna"
+                                    },
+                                    "gender": {
+                                        "type": "string",
+                                        "enum": [
+                                            "male",
+                                            "female"
+                                        ]
+                                    },
+                                    "country_code": {
+                                        "type": "string",
+                                        "example": "+91"
+                                    },
+                                    "mobile": {
+                                        "type": "string",
+                                        "example": "9876543210"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "example": "madonna@example.com"
+                                    },
+                                    "birthday": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "example": "1996-09-12"
+                                    },
+                                    "photo": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created / linked"
+                    },
+                    "409": {
+                        "description": "This client is already in your salon (client_id returned)"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/clients/{client}": {
+            "get": {
+                "tags": [
+                    "Partner Clients"
+                ],
+                "summary": "Client detail (client = customer id)",
+                "operationId": "partnerClientShow",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "client",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Client"
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Clients"
+                ],
+                "summary": "Edit client (only while the client has not verified their own account)",
+                "operationId": "partnerClientUpdate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "client",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "gender": {
+                                        "type": "string",
+                                        "enum": [
+                                            "male",
+                                            "female"
+                                        ]
+                                    },
+                                    "country_code": {
+                                        "type": "string",
+                                        "example": "+91"
+                                    },
+                                    "mobile": {
+                                        "type": "string"
+                                    },
+                                    "email": {
+                                        "type": "string"
+                                    },
+                                    "birthday": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "photo": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Saved"
+                    },
+                    "403": {
+                        "description": "CLIENT_PROFILE_LOCKED: the client owns this account"
+                    },
+                    "409": {
+                        "description": "Another customer already has this mobile"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/clients/{client}/status": {
+            "patch": {
+                "tags": [
+                    "Partner Clients"
+                ],
+                "summary": "Activate / deactivate a client for this salon",
+                "operationId": "partnerClientStatus",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "client",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "is_active"
+                                ],
+                                "properties": {
+                                    "is_active": {
+                                        "type": "boolean",
+                                        "example": false
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/api/partner/salon/send-otp": {
             "post": {
                 "tags": [
@@ -1805,6 +2142,10 @@
         {
             "name": "Partner Services",
             "description": "Partner Services"
+        },
+        {
+            "name": "Partner Clients",
+            "description": "Partner Clients"
         },
         {
             "name": "Partner Salon Setup",

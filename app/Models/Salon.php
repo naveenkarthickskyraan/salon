@@ -45,7 +45,13 @@ class Salon extends Model
         return $this->hasMany(SalonService::class);
     }
     public function staff()
-{
-    return $this->hasMany(SalonStaff::class);
-}
+    {
+        return $this->hasMany(SalonStaff::class);
+    }
+    public function customers()
+    {
+        return $this->belongsToMany(Customer::class, 'customer_salon')
+            ->withPivot(['source', 'is_active'])
+            ->withTimestamps();
+    }
 }
