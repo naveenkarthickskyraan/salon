@@ -71,10 +71,10 @@ class ServiceController extends Controller
                     ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])
                     ->all(),
                 'service_names' => $serviceNames,
-                'durations'     => collect(SalonService::DURATIONS)
-                    ->map(fn ($m) => ['value' => $m, 'label' => SalonService::durationLabel($m)])->all(),
-                'for_whom'      => collect(SalonService::FOR_WHOM)
-                    ->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->all(),
+                // 'durations'     => collect(SalonService::DURATIONS)
+                //     ->map(fn ($m) => ['value' => $m, 'label' => SalonService::durationLabel($m)])->all(),
+                // 'for_whom'      => collect(SalonService::FOR_WHOM)
+                //     ->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->all(),
             ],
         ]);
     }

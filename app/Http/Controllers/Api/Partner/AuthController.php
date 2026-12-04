@@ -77,100 +77,117 @@ class AuthController extends Controller
             && Hash::check($value, $partner->otp);
     }
 
+    /** Issue a Sanctum token whose ability is the partner's role (owner | manager). */
+    private function issueToken(Partner $partner): string
+    {
+        return $partner->createToken('partner', [$partner->role])->plainTextToken;
+    }
+
     /* ------------------------------------------------------------------
-     | Register (email / google / apple)
+     | Register (email / google / apple) - OWNERS ONLY
      * ------------------------------------------------------------------ */
-#[OA\Post(
-    path: '/api/partner/register',
-    operationId: 'partnerRegister',
-    tags: ['Partner Auth'],
-    summary: 'Partner sign up (0 = email, 1 = google, 2 = apple)',
-    requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-        required: ['register_type'],
-        properties: [
-            new OA\Property(property: 'register_type', type: 'integer', enum: [0, 1, 2], example: 0, description: '0 = email, 1 = google, 2 = apple'),
-            new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com', description: 'Only for type 0'),
-            new OA\Property(property: 'password', type: 'string', example: 'Naveen@12345', description: 'Only for type 0'),
-            new OA\Property(property: 'social_id', type: 'string', description: 'Type 1: Google ID, type 2: Apple ID'),
-            new OA\Property(property: 'token', type: 'string', description: 'Type 1: Google access_token, type 2: Apple identity_token'),
-            new OA\Property(property: 'device_id', type: 'string'),
-            new OA\Property(property: 'device_token', type: 'string'),
-            new OA\Property(property: 'device_type', type: 'string', example: 'android'),
-            new OA\Property(property: 'app_version', type: 'string', example: '1.0.0'),
+
+    #[OA\Post(
+        path: '/api/partner/register',
+        operationId: 'partnerRegister',
+        tags: ['Partner Auth'],
+        summary: 'Owner sign up (0 = email, 1 = google, 2 = apple). Managers cannot sign up.',
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
+            required: ['register_type'],
+            properties: [
+                new OA\Property(property: 'register_type', type: 'integer', enum: [0, 1, 2], example: 0, description: '0 = email, 1 = google, 2 = apple'),
+                new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com', description: 'Only for type 0'),
+                new OA\Property(property: 'password', type: 'string', example: 'Naveen@12345', description: 'Only for type 0'),
+                new OA\Property(property: 'social_id', type: 'string', description: 'Type 1: Google ID, type 2: Apple ID'),
+                new OA\Property(property: 'token', type: 'string', description: 'Type 1: Google access_token, type 2: Apple identity_token'),
+                new OA\Property(property: 'device_id', type: 'string'),
+                new OA\Property(property: 'device_token', type: 'string'),
+                new OA\Property(property: 'device_type', type: 'string', example: 'android'),
+                new OA\Property(property: 'app_version', type: 'string', example: '1.0.0'),
+            ]
+        )),
+        responses: [
+            new OA\Response(response: 200, description: 'Email: code sent. Google/Apple: returns token, is_new_user and role'),
+            new OA\Response(response: 401, description: 'Invalid social token / ID mismatch'),
+            new OA\Response(response: 422, description: 'Validation error / email already taken / email not available'),
         ]
-    )),
-    responses: [
-        new OA\Response(response: 200, description: 'Email: code sent. Google/Apple: returns token'),
-        new OA\Response(response: 401, description: 'Invalid social token / ID mismatch'),
-        new OA\Response(response: 422, description: 'Validation error'),
-    ]
-)]
-public function register(Request $request)
-{
-    $request->validate([
-        'register_type' => 'required|integer|in:0,1,2',
-        'email'         => 'required_if:register_type,0|nullable|email',
-        'password'      => array_merge(['required_if:register_type,0', 'nullable'], $this->passwordRules()),
-        'social_id'     => 'required_unless:register_type,0|nullable|string',
-        'token'         => 'required_unless:register_type,0|nullable|string',
-        'device_id'     => 'nullable|string',
-        'device_token'  => 'nullable|string',
-        'device_type'   => 'nullable|in:android,ios',
-        'app_version'   => 'nullable|string|max:20',
-    ], ['email.email' => 'Enter valid email address'] + $this->passwordMessages());
+    )]
+    public function register(Request $request)
+    {
+        $request->validate([
+            'register_type' => 'required|integer|in:0,1,2',
+            'email'         => 'required_if:register_type,0|nullable|email',
+            'password'      => array_merge(['required_if:register_type,0', 'nullable'], $this->passwordRules()),
+            'social_id'     => 'required_unless:register_type,0|nullable|string',
+            'token'         => 'required_unless:register_type,0|nullable|string',
+            'device_id'     => 'nullable|string',
+            'device_token'  => 'nullable|string',
+            'device_type'   => 'nullable|in:android,ios',
+            'app_version'   => 'nullable|string|max:20',
+        ], ['email.email' => 'Enter valid email address'] + $this->passwordMessages());
 
-    $types = [0 => 'email', 1 => 'google', 2 => 'apple'];
-    $type  = $types[(int) $request->register_type];
+        $types = [0 => 'email', 1 => 'google', 2 => 'apple'];
+        $type  = $types[(int) $request->register_type];
 
-    $device = $request->only(['device_id', 'device_token', 'device_type', 'app_version']);
+        $device = $request->only(['device_id', 'device_token', 'device_type', 'app_version']);
 
-    // ---------- Google / Apple ----------
-    if ($type !== 'email') {
-        $info = $type === 'google'
-            ? $this->verifyGoogle($request->token)
-            : $this->verifyApple($request->token);
+        // ---------- Google / Apple ----------
+        if ($type !== 'email') {
+            $info = $type === 'google'
+                ? $this->verifyGoogle($request->token)
+                : $this->verifyApple($request->token);
 
-        if (!$info) {
-            return response()->json(['status' => false, 'message' => 'Invalid social token'], 401);
+            if (!$info) {
+                return response()->json(['status' => false, 'message' => 'Invalid social token'], 401);
+            }
+
+            if (!hash_equals((string) $info['sub'], (string) $request->social_id)) {
+                return response()->json(['status' => false, 'message' => 'Social ID mismatch'], 401);
+            }
+
+            $partner = $this->findOrCreateSocialPartner($type, $info);
+
+            if (!$partner) {
+                return response()->json(['status' => false, 'message' => 'Email not available'], 422);
+            }
+
+            $isNew = $partner->wasRecentlyCreated;
+            $partner->update($device);
+
+            return response()->json([
+                'status'      => true,
+                'is_new_user' => $isNew,
+                'role'        => $partner->role,
+                'token'       => $this->issueToken($partner),
+            ]);
         }
 
-        if (!hash_equals((string) $info['sub'], (string) $request->social_id)) {
-            return response()->json(['status' => false, 'message' => 'Social ID mismatch'], 401);
+        // ---------- Email ----------
+        $partner = Partner::where('email', $request->email)->first();
+
+        // Managers are created by owners, never through sign up
+        if ($partner && $partner->role === Partner::ROLE_MANAGER) {
+            return response()->json(['status' => false, 'message' => 'The email has already been taken'], 422);
         }
 
-        $partner = $this->findOrCreateSocialPartner($type, $info);
-
-        if (!$partner) {
-            return response()->json(['status' => false, 'message' => 'Email not available'], 422);
+        if ($partner && $partner->email_verified_at) {
+            return response()->json(['status' => false, 'message' => 'The email has already been taken'], 422);
         }
 
-        $isNew = $partner->wasRecentlyCreated;
-        $partner->update($device);
+        if ($partner) {
+            $partner->update(['password' => $request->password] + $device);
+        } else {
+            $partner = Partner::create([
+                'email'    => $request->email,
+                'password' => $request->password,
+                'role'     => Partner::ROLE_OWNER, // sign up is always owner
+            ] + $device);
+        }
 
-        return response()->json([
-            'status'      => true,
-            'is_new_user' => $isNew,
-            'token'       => $partner->createToken('partner')->plainTextToken,
-        ]);
+        $this->sendOtp($partner);
+
+        return response()->json(['status' => true, 'message' => 'Verification code sent to email']);
     }
-
-    // ---------- Email ----------
-    $partner = Partner::where('email', $request->email)->first();
-
-    if ($partner && $partner->email_verified_at) {
-        return response()->json(['status' => false, 'message' => 'The email has already been taken'], 422);
-    }
-
-    if ($partner) {
-        $partner->update(['password' => $request->password] + $device);
-    } else {
-        $partner = Partner::create(['email' => $request->email, 'password' => $request->password] + $device);
-    }
-
-    $this->sendOtp($partner);
-
-    return response()->json(['status' => true, 'message' => 'Verification code sent to email']);
-}
 
     /* ------------------------------------------------------------------
      | Verify sign up OTP
@@ -180,7 +197,7 @@ public function register(Request $request)
         path: '/api/partner/verify-otp',
         operationId: 'partnerVerifyOtp',
         tags: ['Partner Auth'],
-        summary: 'Verify sign up code',
+        summary: 'Verify sign up code (owners only)',
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email', 'otp'],
             properties: [
@@ -189,7 +206,7 @@ public function register(Request $request)
             ]
         )),
         responses: [
-            new OA\Response(response: 200, description: 'Verified, returns token'),
+            new OA\Response(response: 200, description: 'Verified, returns token and role'),
             new OA\Response(response: 422, description: 'Invalid or expired code'),
         ]
     )]
@@ -199,7 +216,8 @@ public function register(Request $request)
 
         $partner = Partner::where('email', $request->email)->first();
 
-        if (!$this->otpIsValid($partner, $request->otp)) {
+        // Managers never go through sign up verification
+        if (!$partner || $partner->role !== Partner::ROLE_OWNER || !$this->otpIsValid($partner, $request->otp)) {
             return response()->json(['status' => false, 'message' => 'Invalid or expired code'], 422);
         }
 
@@ -208,7 +226,8 @@ public function register(Request $request)
         return response()->json([
             'status'  => true,
             'message' => 'Email verified',
-            'token'   => $partner->createToken('partner')->plainTextToken,
+            'role'    => $partner->role,
+            'token'   => $this->issueToken($partner),
         ]);
     }
 
@@ -236,90 +255,122 @@ public function register(Request $request)
     }
 
     /* ------------------------------------------------------------------
-     | Login (email / google / apple)
+     | Login (email / google / apple) - role aware
      * ------------------------------------------------------------------ */
 
     #[OA\Post(
-    path: '/api/partner/login',
-    operationId: 'partnerLogin',
-    tags: ['Partner Auth'],
-    summary: 'Login (0 = email, 1 = google, 2 = apple)',
-    requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-        required: ['login_type'],
-        properties: [
-            new OA\Property(property: 'login_type', type: 'integer', enum: [0, 1, 2], example: 0, description: '0 = email, 1 = google, 2 = apple'),
-            new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com', description: 'Only for type 0'),
-            new OA\Property(property: 'password', type: 'string', example: 'Naveen@12345', description: 'Only for type 0'),
-            new OA\Property(property: 'social_id', type: 'string', description: 'Type 1: Google ID, type 2: Apple ID'),
-            new OA\Property(property: 'token', type: 'string', description: 'Type 1: Google access_token, type 2: Apple identity_token'),
-            new OA\Property(property: 'device_id', type: 'string'),
-            new OA\Property(property: 'device_token', type: 'string'),
-            new OA\Property(property: 'device_type', type: 'string', example: 'android'),
-            new OA\Property(property: 'app_version', type: 'string', example: '1.0.0'),
+        path: '/api/partner/login',
+        operationId: 'partnerLogin',
+        tags: ['Partner Auth'],
+        summary: 'Login as owner or manager (0 = email, 1 = google, 2 = apple). Managers: email + password only.',
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
+            required: ['role', 'login_type'],
+            properties: [
+                new OA\Property(property: 'role', type: 'string', enum: ['owner', 'manager'], example: 'owner', description: 'Role chosen on the Role Selection screen'),
+                new OA\Property(property: 'login_type', type: 'integer', enum: [0, 1, 2], example: 0, description: '0 = email, 1 = google, 2 = apple (manager: only 0)'),
+                new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com', description: 'Only for type 0'),
+                new OA\Property(property: 'password', type: 'string', example: 'Naveen@12345', description: 'Only for type 0'),
+                new OA\Property(property: 'social_id', type: 'string', description: 'Type 1: Google ID, type 2: Apple ID'),
+                new OA\Property(property: 'token', type: 'string', description: 'Type 1: Google access_token, type 2: Apple identity_token'),
+                new OA\Property(property: 'device_id', type: 'string'),
+                new OA\Property(property: 'device_token', type: 'string'),
+                new OA\Property(property: 'device_type', type: 'string', example: 'android'),
+                new OA\Property(property: 'app_version', type: 'string', example: '1.0.0'),
+            ]
+        )),
+        responses: [
+            new OA\Response(response: 200, description: 'Returns token and partner (id, email, role)'),
+            new OA\Response(response: 401, description: 'Invalid credentials / token / ID mismatch'),
+            new OA\Response(response: 403, description: 'Email not verified / account is not registered as the selected role'),
+            new OA\Response(response: 422, description: 'Validation error / manager tried social login'),
         ]
-    )),
-    responses: [
-        new OA\Response(response: 200, description: 'Returns token'),
-        new OA\Response(response: 401, description: 'Invalid credentials / token / ID mismatch'),
-        new OA\Response(response: 403, description: 'Email not verified'),
-        new OA\Response(response: 422, description: 'Validation error'),
-    ]
-)]
-public function login(Request $request)
-{
-    $request->validate([
-        'login_type'   => 'required|integer|in:0,1,2',
-        'email'        => 'required_if:login_type,0|nullable|email',
-        'password'     => 'required_if:login_type,0|nullable|string',
-        'social_id'    => 'required_unless:login_type,0|nullable|string',
-        'token'        => 'required_unless:login_type,0|nullable|string',
-        'device_id'    => 'nullable|string',
-        'device_token' => 'nullable|string',
-        'device_type'  => 'nullable|in:android,ios',
-        'app_version'  => 'nullable|string|max:20',
-    ]);
+    )]
+    public function login(Request $request)
+    {
+        $request->validate([
+            'role'         => 'required|in:owner,manager',
+            'login_type'   => 'required|integer|in:0,1,2',
+            'email'        => 'required_if:login_type,0|nullable|email',
+            'password'     => 'required_if:login_type,0|nullable|string',
+            'social_id'    => 'required_unless:login_type,0|nullable|string',
+            'token'        => 'required_unless:login_type,0|nullable|string',
+            'device_id'    => 'nullable|string',
+            'device_token' => 'nullable|string',
+            'device_type'  => 'nullable|in:android,ios',
+            'app_version'  => 'nullable|string|max:20',
+        ]);
 
-    $types = [0 => 'email', 1 => 'google', 2 => 'apple'];
-    $type  = $types[(int) $request->login_type];
+        $types = [0 => 'email', 1 => 'google', 2 => 'apple'];
+        $type  = $types[(int) $request->login_type];
+        $role  = $request->role;
 
-    if ($type === 'email') {
-        $partner = Partner::where('email', $request->email)->first();
-
-        if (!$partner || !Hash::check($request->password, $partner->password)) {
-            return response()->json(['status' => false, 'message' => 'Invalid email or password'], 401);
+        // Managers: email + password only
+        if ($role === Partner::ROLE_MANAGER && $type !== 'email') {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Managers can only log in with email and password',
+            ], 422);
         }
 
-        if (!$partner->email_verified_at) {
-            return response()->json(['status' => false, 'message' => 'Email not verified'], 403);
-        }
-    } else {
-        $info = $type === 'google'
-            ? $this->verifyGoogle($request->token)
-            : $this->verifyApple($request->token);
+        if ($type === 'email') {
+            $partner = Partner::where('email', $request->email)->first();
 
-        if (!$info) {
-            return response()->json(['status' => false, 'message' => 'Invalid social token'], 401);
+            if (!$partner || !Hash::check($request->password, $partner->password)) {
+                return response()->json(['status' => false, 'message' => 'Invalid email or password'], 401);
+            }
+
+            if (!$partner->email_verified_at) {
+                return response()->json(['status' => false, 'message' => 'Email not verified'], 403);
+            }
+        } else {
+            $info = $type === 'google'
+                ? $this->verifyGoogle($request->token)
+                : $this->verifyApple($request->token);
+
+            if (!$info) {
+                return response()->json(['status' => false, 'message' => 'Invalid social token'], 401);
+            }
+
+            if (!hash_equals((string) $info['sub'], (string) $request->social_id)) {
+                return response()->json(['status' => false, 'message' => 'Social ID mismatch'], 401);
+            }
+
+            $partner = $this->findOrCreateSocialPartner($type, $info);
+
+            if (!$partner) {
+                return response()->json(['status' => false, 'message' => 'Email not available'], 422);
+            }
         }
 
-        if (!hash_equals((string) $info['sub'], (string) $request->social_id)) {
-            return response()->json(['status' => false, 'message' => 'Social ID mismatch'], 401);
+        // Selected role must match the account's role (checked after credentials,
+        // so it doesn't reveal which emails exist)
+        if ($partner->role !== $role) {
+            return response()->json([
+                'status'  => false,
+                'message' => "This account is not registered as {$role}",
+            ], 403);
+        }
+        if ($partner->role === Partner::ROLE_MANAGER && !$partner->is_active) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Your account is inactive. Please contact your owner.',
+            ], 403);
         }
 
-        $partner = $this->findOrCreateSocialPartner($type, $info);
+        $partner->update($request->only(['device_id', 'device_token', 'device_type', 'app_version']));
 
-        if (!$partner) {
-            return response()->json(['status' => false, 'message' => 'Email not available'], 422);
-        }
+        return response()->json([
+            'status'  => true,
+            'token'   => $this->issueToken($partner),
+            'partner' => [
+                'id'    => $partner->id,
+                'email' => $partner->email,
+                'role'  => $partner->role,
+                'name'             => $partner->name,
+                'managed_salon_id' => $partner->managed_salon_id,
+            ],
+        ]);
     }
-
-    $partner->update($request->only(['device_id', 'device_token', 'device_type', 'app_version']));
-
-    return response()->json([
-        'status'  => true,
-        'token'   => $partner->createToken('partner')->plainTextToken,
-        'partner' => ['id' => $partner->id, 'email' => $partner->email],
-    ]);
-}
 
     /* ------------------------------------------------------------------
      | Forgot password (3 steps) + logout
@@ -329,7 +380,7 @@ public function login(Request $request)
         path: '/api/partner/forgot-password',
         operationId: 'partnerForgotPassword',
         tags: ['Partner Auth'],
-        summary: 'Send reset code to email',
+        summary: 'Send reset code to email (owner and manager)',
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email'],
             properties: [new OA\Property(property: 'email', type: 'string', example: 'naveenkarthick@skyraan.com')]
@@ -430,39 +481,39 @@ public function login(Request $request)
     }
 
     #[OA\Post(
-    path: '/api/partner/logout',
-    operationId: 'partnerLogout',
-    tags: ['Partner Auth'],
-    summary: 'Logout',
-    security: [['sanctum' => []]],
-    requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(
-        properties: [
-            new OA\Property(property: 'device_id', type: 'string', description: 'Optional. Clears the push token if it matches this device'),
+        path: '/api/partner/logout',
+        operationId: 'partnerLogout',
+        tags: ['Partner Auth'],
+        summary: 'Logout',
+       security: [['bearerAuth' => []]],
+        requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(
+            properties: [
+                new OA\Property(property: 'device_id', type: 'string', description: 'Optional. Clears the push token if it matches this device'),
+            ]
+        )),
+        responses: [
+            new OA\Response(response: 200, description: 'Logged out'),
+            new OA\Response(response: 401, description: 'Unauthenticated'),
         ]
-    )),
-    responses: [
-        new OA\Response(response: 200, description: 'Logged out'),
-        new OA\Response(response: 401, description: 'Unauthenticated'),
-    ]
-)]
-public function logout(Request $request)
-{
-    $request->validate(['device_id' => 'nullable|string']);
+    )]
+    public function logout(Request $request)
+    {
+        $request->validate(['device_id' => 'nullable|string']);
 
-    $partner = $request->user();
+        $partner = $request->user();
 
-    $partner->currentAccessToken()->delete();
+        $partner->currentAccessToken()->delete();
 
-    // Stop push notifications to this device (only if it is the stored one)
-    if ($request->filled('device_id') && $partner->device_id === $request->device_id) {
-        $partner->update(['device_id' => null, 'device_token' => null]);
+        // Stop push notifications to this device (only if it is the stored one)
+        if ($request->filled('device_id') && $partner->device_id === $request->device_id) {
+            $partner->update(['device_id' => null, 'device_token' => null]);
+        }
+
+        return response()->json(['status' => true, 'message' => 'Logged out']);
     }
 
-    return response()->json(['status' => true, 'message' => 'Logged out']);
-}
-
     /* ------------------------------------------------------------------
-     | Social helpers (not exposed as routes)
+     | Social helpers (not exposed as routes) - owners only
      * ------------------------------------------------------------------ */
 
     private function findOrCreateSocialPartner(string $provider, array $info): ?Partner
@@ -472,13 +523,19 @@ public function logout(Request $request)
         // 1. Provider ID match
         $partner = Partner::where($column, $info['sub'])->first();
 
-        // 2. Same email already registered: link it
+        // 2. Same email already registered: link it (owners only)
         if (!$partner && !empty($info['email'])) {
-            $partner = Partner::where('email', $info['email'])->first();
+            $existing = Partner::where('email', $info['email'])->first();
+
+            if ($existing && $existing->role !== Partner::ROLE_OWNER) {
+                return null; // manager email: not available for social sign in
+            }
+
+            $partner = $existing;
             $partner?->update([$column => $info['sub']]);
         }
 
-        // 3. New partner
+        // 3. New partner (always an owner)
         if (!$partner) {
             if (empty($info['email'])) {
                 return null;
@@ -487,9 +544,15 @@ public function logout(Request $request)
             $partner = Partner::create([
                 'email'             => $info['email'],
                 $column             => $info['sub'],
+                'role'              => Partner::ROLE_OWNER,
                 'password'          => Str::random(32),
                 'email_verified_at' => now(),
             ]);
+        }
+
+        // Safety net: social accounts must never resolve to a manager
+        if ($partner->role !== Partner::ROLE_OWNER) {
+            return null;
         }
 
         if (!$partner->email_verified_at) {

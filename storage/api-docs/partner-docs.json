@@ -10,7 +10,7 @@
                 "tags": [
                     "Partner Auth"
                 ],
-                "summary": "Partner sign up (0 = email, 1 = google, 2 = apple)",
+                "summary": "Owner sign up (0 = email, 1 = google, 2 = apple). Managers cannot sign up.",
                 "operationId": "partnerRegister",
                 "requestBody": {
                     "required": true,
@@ -71,13 +71,13 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Email: code sent. Google/Apple: returns token"
+                        "description": "Email: code sent. Google/Apple: returns token, is_new_user and role"
                     },
                     "401": {
                         "description": "Invalid social token / ID mismatch"
                     },
                     "422": {
-                        "description": "Validation error"
+                        "description": "Validation error / email already taken / email not available"
                     }
                 }
             }
@@ -87,7 +87,7 @@
                 "tags": [
                     "Partner Auth"
                 ],
-                "summary": "Verify sign up code",
+                "summary": "Verify sign up code (owners only)",
                 "operationId": "partnerVerifyOtp",
                 "requestBody": {
                     "required": true,
@@ -115,7 +115,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Verified, returns token"
+                        "description": "Verified, returns token and role"
                     },
                     "422": {
                         "description": "Invalid or expired code"
@@ -161,7 +161,7 @@
                 "tags": [
                     "Partner Auth"
                 ],
-                "summary": "Login (0 = email, 1 = google, 2 = apple)",
+                "summary": "Login as owner or manager (0 = email, 1 = google, 2 = apple). Managers: email + password only.",
                 "operationId": "partnerLogin",
                 "requestBody": {
                     "required": true,
@@ -169,11 +169,21 @@
                         "application/json": {
                             "schema": {
                                 "required": [
+                                    "role",
                                     "login_type"
                                 ],
                                 "properties": {
+                                    "role": {
+                                        "description": "Role chosen on the Role Selection screen",
+                                        "type": "string",
+                                        "example": "owner",
+                                        "enum": [
+                                            "owner",
+                                            "manager"
+                                        ]
+                                    },
                                     "login_type": {
-                                        "description": "0 = email, 1 = google, 2 = apple",
+                                        "description": "0 = email, 1 = google, 2 = apple (manager: only 0)",
                                         "type": "integer",
                                         "example": 0,
                                         "enum": [
@@ -222,16 +232,16 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Returns token"
+                        "description": "Returns token and partner (id, email, role)"
                     },
                     "401": {
                         "description": "Invalid credentials / token / ID mismatch"
                     },
                     "403": {
-                        "description": "Email not verified"
+                        "description": "Email not verified / account is not registered as the selected role"
                     },
                     "422": {
-                        "description": "Validation error"
+                        "description": "Validation error / manager tried social login"
                     }
                 }
             }
@@ -241,7 +251,7 @@
                 "tags": [
                     "Partner Auth"
                 ],
-                "summary": "Send reset code to email",
+                "summary": "Send reset code to email (owner and manager)",
                 "operationId": "partnerForgotPassword",
                 "requestBody": {
                     "required": true,
@@ -394,7 +404,1102 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/create-check": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Call when the + button is tapped. missing = services | staff | null",
+                "operationId": "partnerBookingCreateCheck",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "can_create, missing"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/clients": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Step 1: clients of this salon (search + filter by gender / how they were added)",
+                "operationId": "partnerBookingClients",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "gender",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "women",
+                                "men"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "source",
+                        "in": "query",
+                        "description": "By Booking filter: online | manual",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "online",
+                                "manual"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Clients"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/services": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Step 3: active services of this salon with categories (managers can use this too)",
+                "operationId": "partnerBookingServices",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "categories + services"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/staff-options": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Step 4: professionals for each selected service (services run back to back from the chosen time)",
+                "operationId": "partnerBookingStaffOptions",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-10"
+                        }
+                    },
+                    {
+                        "name": "time",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "16:00"
+                        }
+                    },
+                    {
+                        "name": "service_ids",
+                        "in": "query",
+                        "description": "Comma separated, in the order they are done. Example: 1,2,3",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "1,2"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Per service professionals"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/preview": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Step 5: confirm screen. Checks everything and returns the price breakdown, saves nothing",
+                "operationId": "partnerBookingPreview",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "customer_id",
+                                    "date",
+                                    "time",
+                                    "services"
+                                ],
+                                "properties": {
+                                    "customer_id": {
+                                        "type": "integer",
+                                        "example": 2
+                                    },
+                                    "date": {
+                                        "type": "string",
+                                        "example": "2026-12-10"
+                                    },
+                                    "time": {
+                                        "type": "string",
+                                        "example": "16:00"
+                                    },
+                                    "services": {
+                                        "description": "In the order they are done. Each service has its own professional.",
+                                        "type": "array",
+                                        "items": {
+                                            "properties": {
+                                                "service_id": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "staff_id": {
+                                                    "type": "integer",
+                                                    "example": 3
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Price breakdown"
+                    },
+                    "422": {
+                        "description": "Validation / availability error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "All Bookings. tab: all | new (pending) | upcoming (confirmed) | completed | cancelled",
+                "operationId": "partnerBookingList",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "Selected date from the date strip",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tab",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "all",
+                                "new",
+                                "upcoming",
+                                "completed",
+                                "cancelled"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Bookings"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Confirm Booking: creates a manual booking (status = confirmed)",
+                "operationId": "partnerBookingCreate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "customer_id",
+                                    "date",
+                                    "time",
+                                    "services"
+                                ],
+                                "properties": {
+                                    "customer_id": {
+                                        "type": "integer",
+                                        "example": 2
+                                    },
+                                    "date": {
+                                        "type": "string",
+                                        "example": "2026-12-10"
+                                    },
+                                    "time": {
+                                        "type": "string",
+                                        "example": "16:00"
+                                    },
+                                    "services": {
+                                        "type": "array",
+                                        "items": {
+                                            "properties": {
+                                                "service_id": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "staff_id": {
+                                                    "type": "integer",
+                                                    "example": 3
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Booking confirmed"
+                    },
+                    "422": {
+                        "description": "Validation / availability error (someone may have taken the slot)"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Booking detail (items, price breakdown, payment, cancellation, ratings, allowed actions)",
+                "operationId": "partnerBookingShow",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Booking"
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Delete a MANUAL booking permanently",
+                "operationId": "partnerBookingDelete",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Booking deleted successfully"
+                    },
+                    "403": {
+                        "description": "Only manual bookings can be deleted"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/accept": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Accept an online booking request (pending to confirmed)",
+                "operationId": "partnerBookingAccept",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Accepted"
+                    },
+                    "409": {
+                        "description": "Not pending"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/complete": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Mark As Complete (upcoming to completed, payment recorded)",
+                "operationId": "partnerBookingComplete",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "payment_method"
+                                ],
+                                "properties": {
+                                    "payment_method": {
+                                        "type": "string",
+                                        "example": "cash",
+                                        "enum": [
+                                            "cash",
+                                            "upi",
+                                            "card",
+                                            "online"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Completed"
+                    },
+                    "409": {
+                        "description": "Not upcoming"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/cancel": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Cancel a booking. Allowed reasons are in the booking detail (cancel_reasons)",
+                "operationId": "partnerBookingCancel",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "reason"
+                                ],
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "example": "Staff unavailable"
+                                    },
+                                    "other_reason": {
+                                        "description": "Required when reason = Other",
+                                        "type": "string",
+                                        "example": "Personal reasons",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Cancelled"
+                    },
+                    "409": {
+                        "description": "Cannot be cancelled"
+                    },
+                    "422": {
+                        "description": "Invalid reason"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/ratings": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Give ratings for a completed MANUAL booking (walk-in client). Every service must be rated",
+                "operationId": "partnerBookingRate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "ratings"
+                                ],
+                                "properties": {
+                                    "ratings": {
+                                        "type": "array",
+                                        "items": {
+                                            "properties": {
+                                                "item_id": {
+                                                    "type": "integer",
+                                                    "example": 11
+                                                },
+                                                "rating": {
+                                                    "type": "integer",
+                                                    "example": 5,
+                                                    "maximum": 5,
+                                                    "minimum": 1
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "review": {
+                                        "type": "string",
+                                        "example": "Fantastic experience!",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Rated"
+                    },
+                    "409": {
+                        "description": "Not allowed / already rated"
+                    },
+                    "422": {
+                        "description": "Rating required for all completed services"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/available-services": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Add Service popup: services that are NOT already in this booking",
+                "operationId": "partnerBookingAvailableServices",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "categories + services"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/services": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Apply Services: adds services to an upcoming booking.",
+                "operationId": "partnerBookingAddServices",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "service_ids"
+                                ],
+                                "properties": {
+                                    "service_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "example": [
+                                            4,
+                                            5
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Services added successfully"
+                    },
+                    "409": {
+                        "description": "Booking is not upcoming"
+                    },
+                    "422": {
+                        "description": "Service not available / already in the booking"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/items/{item}": {
+            "delete": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Remove a service from an upcoming booking",
+                "operationId": "partnerBookingRemoveItem",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "item",
+                        "in": "path",
+                        "description": "items[].id from the booking detail",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Services removed successfully"
+                    },
+                    "404": {
+                        "description": "Service not found in this booking"
+                    },
+                    "422": {
+                        "description": "Last service cannot be removed"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/items/{item}/staff-options": {
+            "get": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "staffs Lists",
+                "operationId": "partnerBookingItemStaffOptions",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "item",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Professionals"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/items/{item}/staff": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "changes Staffs",
+                "operationId": "partnerBookingChangeStaff",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "item",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "staff_id"
+                                ],
+                                "properties": {
+                                    "staff_id": {
+                                        "type": "integer",
+                                        "example": 3
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Professional changed successfully"
+                    },
+                    "422": {
+                        "description": "Inactive / does not do this service / already booked"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/bookings/{booking}/discount": {
+            "post": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Add or edit the salon discount (percentage). Shown as \"Discount From Salon\"",
+                "operationId": "partnerBookingSetDiscount",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "percent"
+                                ],
+                                "properties": {
+                                    "percent": {
+                                        "description": "Amount = percent of (subtotal - offer discount). See salon_discount_base in the booking detail",
+                                        "type": "number",
+                                        "example": 4
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Discount added / changed successfully"
+                    },
+                    "422": {
+                        "description": "Invalid percentage"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Partner Bookings"
+                ],
+                "summary": "Remove the salon discount",
+                "operationId": "partnerBookingRemoveDiscount",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Discount removed successfully"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -484,6 +1589,161 @@
                     }
                 },
                 "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/change-password/send-otp": {
+            "post": {
+                "tags": [
+                    "Partner Auth"
+                ],
+                "summary": "Change password step 1: send a 4-digit code to the account email",
+                "operationId": "partnerChangePasswordSendOtp",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "description": "Must be the email of the logged-in account",
+                                        "type": "string",
+                                        "example": "naveenkarthick@skyraan.com"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Code sent"
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    },
+                    "422": {
+                        "description": "Invalid email / not the email of this account"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    },
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/change-password/verify-otp": {
+            "post": {
+                "tags": [
+                    "Partner Auth"
+                ],
+                "summary": "Change password step 2: verify the code, returns reset_token",
+                "operationId": "partnerChangePasswordVerifyOtp",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email",
+                                    "otp"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "example": "naveenkarthick@skyraan.com"
+                                    },
+                                    "otp": {
+                                        "type": "string",
+                                        "example": "1234"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Returns reset_token (valid 15 minutes)"
+                    },
+                    "422": {
+                        "description": "Please enter a valid OTP"
+                    },
+                    "429": {
+                        "description": "Too many wrong attempts, request a new code"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    },
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/change-password": {
+            "post": {
+                "tags": [
+                    "Partner Auth"
+                ],
+                "summary": "Change password step 3: set the new password (every device is logged out)",
+                "operationId": "partnerChangePassword",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "reset_token",
+                                    "password",
+                                    "password_confirmation"
+                                ],
+                                "properties": {
+                                    "reset_token": {
+                                        "description": "Returned by change-password/verify-otp",
+                                        "type": "string"
+                                    },
+                                    "password": {
+                                        "description": "New password: 8+ characters, upper, lower, number and special character",
+                                        "type": "string",
+                                        "example": "Salon@12345"
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "example": "Salon@12345"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Password changed. The app must go to the Login screen"
+                    },
+                    "422": {
+                        "description": "Invalid or expired token / weak password / does not match / same as the current password"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    },
                     {
                         "sanctum": []
                     }
@@ -827,6 +2087,869 @@
                 ]
             }
         },
+        "/api/partner/managers": {
+            "get": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "List managers (all branches, or filter by branch / status)",
+                "operationId": "partnerManagersList",
+                "parameters": [
+                    {
+                        "name": "salon_id",
+                        "in": "query",
+                        "description": "Filter by branch (main or sub)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "active",
+                                "inactive"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Managers list"
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    },
+                    "403": {
+                        "description": "Owners only"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Create a manager for a branch (main or sub). Email and mobile OTPs must be verified.",
+                "operationId": "partnerManagerCreate",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "salon_id",
+                                    "name",
+                                    "gender",
+                                    "mobile_number",
+                                    "mobile_otp",
+                                    "email",
+                                    "email_otp",
+                                    "password"
+                                ],
+                                "properties": {
+                                    "salon_id": {
+                                        "description": "Branch this manager works for (main or sub branch of this owner)",
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Riley Madison"
+                                    },
+                                    "gender": {
+                                        "type": "string",
+                                        "example": "male",
+                                        "enum": [
+                                            "male",
+                                            "female"
+                                        ]
+                                    },
+                                    "mobile_number": {
+                                        "type": "string",
+                                        "example": "9876543210"
+                                    },
+                                    "mobile_otp": {
+                                        "type": "string",
+                                        "example": "1234"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "riley@gmail.com"
+                                    },
+                                    "email_otp": {
+                                        "type": "string",
+                                        "example": "4031"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "example": "Riley@12345"
+                                    },
+                                    "profile_image": {
+                                        "description": "Optional (jpg, jpeg, png, webp, max 5 MB)",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Manager created"
+                    },
+                    "403": {
+                        "description": "Owners only"
+                    },
+                    "422": {
+                        "description": "Validation or OTP failed"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/managers/check-availability": {
+            "post": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Check that a manager email / mobile is free (call this before sending the OTP)",
+                "operationId": "partnerManagerCheck",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "email": {
+                                        "description": "Send email or mobile_number (or both)",
+                                        "type": "string",
+                                        "example": "manager@gmail.com"
+                                    },
+                                    "mobile_number": {
+                                        "type": "string",
+                                        "example": "9876543210"
+                                    },
+                                    "ignore_manager_id": {
+                                        "description": "When editing, the manager being edited",
+                                        "type": "integer",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Available"
+                    },
+                    "422": {
+                        "description": "Invalid or already taken"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/managers/{id}": {
+            "get": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Manager detail (the password is never returned)",
+                "operationId": "partnerManagerShow",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Manager detail"
+                    },
+                    "404": {
+                        "description": "Manager not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Delete a manager",
+                "operationId": "partnerManagerDelete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Manager deleted"
+                    },
+                    "404": {
+                        "description": "Manager not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/managers/{id}/basic": {
+            "post": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Edit basic details. Send only the fields that changed. A new mobile_number needs mobile_otp.",
+                "operationId": "partnerManagerUpdateBasic",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Riley Madison"
+                                    },
+                                    "gender": {
+                                        "type": "string",
+                                        "enum": [
+                                            "male",
+                                            "female"
+                                        ]
+                                    },
+                                    "mobile_number": {
+                                        "description": "Must differ from the current number",
+                                        "type": "string",
+                                        "example": "9876543211"
+                                    },
+                                    "mobile_otp": {
+                                        "description": "Required when mobile_number is sent",
+                                        "type": "string",
+                                        "example": "1234"
+                                    },
+                                    "salon_id": {
+                                        "description": "Move the manager to another branch",
+                                        "type": "integer"
+                                    },
+                                    "profile_image": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated"
+                    },
+                    "404": {
+                        "description": "Manager not found"
+                    },
+                    "422": {
+                        "description": "Validation or OTP failed"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/managers/{id}/credentials": {
+            "post": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Edit login credentials. A new email needs email_otp. The manager is logged out after this.",
+                "operationId": "partnerManagerUpdateCredentials",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "email": {
+                                        "description": "Must differ from the current email",
+                                        "type": "string",
+                                        "example": "riley.new@gmail.com"
+                                    },
+                                    "email_otp": {
+                                        "description": "Required when email is sent",
+                                        "type": "string",
+                                        "example": "4031"
+                                    },
+                                    "password": {
+                                        "description": "Must differ from the current password",
+                                        "type": "string",
+                                        "example": "Riley@54321"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated"
+                    },
+                    "404": {
+                        "description": "Manager not found"
+                    },
+                    "422": {
+                        "description": "Validation or OTP failed"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/managers/{id}/deactivate": {
+            "post": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Deactivate a manager (cannot log in, current sessions are logged out)",
+                "operationId": "partnerManagerDeactivate",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Manager credential moved to inactive"
+                    },
+                    "404": {
+                        "description": "Manager not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/managers/{id}/reactivate": {
+            "post": {
+                "tags": [
+                    "Partner Managers"
+                ],
+                "summary": "Reactivate a manager",
+                "operationId": "partnerManagerReactivate",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Manager credential moved to active"
+                    },
+                    "404": {
+                        "description": "Manager not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/offers/options": {
+            "get": {
+                "tags": [
+                    "Partner Offers"
+                ],
+                "summary": "Create offer form: categories (with services count) and services to pick from",
+                "operationId": "partnerOfferOptions",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "categories + services"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/offers": {
+            "get": {
+                "tags": [
+                    "Partner Offers"
+                ],
+                "summary": "Offers list. status: all | active | expired | inactive | upcoming",
+                "operationId": "partnerOfferList",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "all",
+                                "active",
+                                "expired",
+                                "inactive",
+                                "upcoming"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Offers"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Offers"
+                ],
+                "summary": "Create Offer. type discount = percentage, flat = flat amount off each service",
+                "operationId": "partnerOfferCreate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "type",
+                                    "value",
+                                    "starts_on",
+                                    "ends_on",
+                                    "apply_to"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Year Ending Special Offer"
+                                    },
+                                    "type": {
+                                        "type": "string",
+                                        "example": "discount",
+                                        "enum": [
+                                            "discount",
+                                            "flat"
+                                        ]
+                                    },
+                                    "value": {
+                                        "description": "discount: percentage (1 to 100). flat: amount in rupees",
+                                        "type": "number",
+                                        "example": 10
+                                    },
+                                    "starts_on": {
+                                        "type": "string",
+                                        "example": "2026-12-10"
+                                    },
+                                    "ends_on": {
+                                        "type": "string",
+                                        "example": "2026-12-31"
+                                    },
+                                    "apply_to": {
+                                        "type": "string",
+                                        "example": "all",
+                                        "enum": [
+                                            "all",
+                                            "category",
+                                            "service"
+                                        ]
+                                    },
+                                    "category_ids": {
+                                        "description": "Required when apply_to = category",
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "nullable": true
+                                    },
+                                    "service_ids": {
+                                        "description": "Required when apply_to = service",
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "New offer created successfully"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/offers/{offer}": {
+            "get": {
+                "tags": [
+                    "Partner Offers"
+                ],
+                "summary": "Offer detail",
+                "operationId": "partnerOfferShow",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "offer",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Offer"
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Partner Offers"
+                ],
+                "summary": "Edit an offer (send the full form, same body as create)",
+                "operationId": "partnerOfferUpdate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "offer",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "type",
+                                    "value",
+                                    "starts_on",
+                                    "ends_on",
+                                    "apply_to"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Year Ending Special Offer"
+                                    },
+                                    "type": {
+                                        "type": "string",
+                                        "example": "flat",
+                                        "enum": [
+                                            "discount",
+                                            "flat"
+                                        ]
+                                    },
+                                    "value": {
+                                        "type": "number",
+                                        "example": 200
+                                    },
+                                    "starts_on": {
+                                        "type": "string",
+                                        "example": "2026-12-10"
+                                    },
+                                    "ends_on": {
+                                        "type": "string",
+                                        "example": "2026-12-31"
+                                    },
+                                    "apply_to": {
+                                        "type": "string",
+                                        "example": "service",
+                                        "enum": [
+                                            "all",
+                                            "category",
+                                            "service"
+                                        ]
+                                    },
+                                    "category_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "nullable": true
+                                    },
+                                    "service_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Offer updated"
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Partner Offers"
+                ],
+                "summary": "Delete an offer (old bookings keep the discount they already got)",
+                "operationId": "partnerOfferDelete",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "offer",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Offer deleted"
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/partner/salons/{salon}/offers/{offer}/status": {
+            "patch": {
+                "tags": [
+                    "Partner Offers"
+                ],
+                "summary": "Activate / deactivate an offer",
+                "operationId": "partnerOfferStatus",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "offer",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "is_active"
+                                ],
+                                "properties": {
+                                    "is_active": {
+                                        "type": "boolean",
+                                        "example": false
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Status changed"
+                    },
+                    "422": {
+                        "description": "Expired offers cannot be activated"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/partner/salon/send-otp": {
             "post": {
                 "tags": [
@@ -935,13 +3058,82 @@
                 ]
             }
         },
+        "/api/partner/salon-setup/info": {
+            "get": {
+                "tags": [
+                    "Partner Salon Setup"
+                ],
+                "summary": "Tells the app whether the next salon is the main branch or a sub branch",
+                "description": "First salon = main branch (all fields editable, email OTP needed). Later salons = sub branch: business_name and email come from the main branch and must be shown read-only.",
+                "operationId": "partnerSalonSetupInfo",
+                "responses": {
+                    "200": {
+                        "description": "Setup info",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "is_main": {
+                                                    "description": "true = this setup creates the main branch, false = sub branch",
+                                                    "type": "boolean",
+                                                    "example": false
+                                                },
+                                                "locked_fields": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "example": [
+                                                        "business_name",
+                                                        "email"
+                                                    ]
+                                                },
+                                                "business_name": {
+                                                    "type": "string",
+                                                    "example": "Madonna Beauty Salon",
+                                                    "nullable": true
+                                                },
+                                                "email": {
+                                                    "type": "string",
+                                                    "example": "madona@gmail.com",
+                                                    "nullable": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    },
+                    "403": {
+                        "description": "Only owners can create branches"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/partner/salon-setup": {
             "post": {
                 "tags": [
                     "Partner Salon Setup"
                 ],
-                "summary": "Create salon (setup steps 1 to 3)",
-                "description": "Saves basic details, working hours and location in one transaction. Email and mobile OTPs are verified before saving. One salon per partner.",
+                "summary": "Create a branch (first = main branch, next ones = sub branches)",
+                "description": "Saves basic details, working hours and location in one transaction. FIRST call creates the main branch (email OTP required). Every later call creates a sub branch: business_name and email are taken from the main branch (anything sent for them is ignored) and email OTP is not needed. Mobile OTP is always required. Owners only.",
                 "operationId": "partnerSalonSetup",
                 "requestBody": {
                     "required": true,
@@ -949,11 +3141,8 @@
                         "multipart/form-data": {
                             "schema": {
                                 "required": [
-                                    "business_name",
                                     "business_cover_images[]",
                                     "business_type",
-                                    "email",
-                                    "email_otp",
                                     "owner_name",
                                     "mobile_number",
                                     "mobile_otp",
@@ -969,6 +3158,7 @@
                                 ],
                                 "properties": {
                                     "business_name": {
+                                        "description": "Main branch only (required). Ignored for sub branches.",
                                         "type": "string",
                                         "example": "Madona Beauty Salon"
                                     },
@@ -990,11 +3180,13 @@
                                         ]
                                     },
                                     "email": {
+                                        "description": "Main branch only (required). Ignored for sub branches.",
                                         "type": "string",
                                         "format": "email",
                                         "example": "madona@gmail.com"
                                     },
                                     "email_otp": {
+                                        "description": "Main branch only (required). Not needed for sub branches.",
                                         "type": "string",
                                         "example": "1403"
                                     },
@@ -1072,7 +3264,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Salon created",
+                        "description": "Branch created (data.is_main tells which kind)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1083,7 +3275,7 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "example": "Salon created successfully."
+                                            "example": "Main branch created successfully."
                                         },
                                         "data": {
                                             "type": "object"
@@ -1097,8 +3289,11 @@
                     "401": {
                         "description": "Unauthenticated"
                     },
+                    "403": {
+                        "description": "Only owners can create branches"
+                    },
                     "409": {
-                        "description": "Salon already exists for this partner",
+                        "description": "Duplicate request (double tap) or mobile already in use",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1109,7 +3304,7 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "example": "Salon already created for this partner."
+                                            "example": "Branch could not be created. Please try again."
                                         }
                                     },
                                     "type": "object"
@@ -1671,7 +3866,7 @@
                 "tags": [
                     "Partner Staff"
                 ],
-                "summary": "Get salon-specific staff roles",
+                "summary": "Staff roles for this salon: common roles + roles added by this salon (Others is always last)",
                 "operationId": "partnerStaffRoles",
                 "parameters": [
                     {
@@ -1791,12 +3986,12 @@
                                         "example": "Jasmine Rose"
                                     },
                                     "role": {
-                                        "description": "Role ID from salon_staff_roles table",
+                                        "description": "Role ID from GET staff-roles (common role, this salon's own role, or the Others role)",
                                         "type": "integer",
                                         "example": 2
                                     },
                                     "other_role": {
-                                        "description": "Required only when selected role is Others",
+                                        "description": "Required only when the selected role is Others. It is saved as a new role for THIS salon only and shows up in GET staff-roles next time.",
                                         "type": "string",
                                         "example": "Senior Colorist",
                                         "nullable": true
@@ -2131,6 +4326,12 @@
                 "description": "Paste only the Sanctum token",
                 "bearerFormat": "Sanctum",
                 "scheme": "bearer"
+            },
+            "bearerAuth": {
+                "type": "http",
+                "description": "Paste only the token (without the word Bearer)",
+                "bearerFormat": "Sanctum",
+                "scheme": "bearer"
             }
         }
     },
@@ -2140,12 +4341,24 @@
             "description": "Partner Auth"
         },
         {
+            "name": "Partner Bookings",
+            "description": "Partner Bookings"
+        },
+        {
             "name": "Partner Services",
             "description": "Partner Services"
         },
         {
             "name": "Partner Clients",
             "description": "Partner Clients"
+        },
+        {
+            "name": "Partner Managers",
+            "description": "Partner Managers"
+        },
+        {
+            "name": "Partner Offers",
+            "description": "Partner Offers"
         },
         {
             "name": "Partner Salon Setup",

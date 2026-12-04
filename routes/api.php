@@ -9,6 +9,11 @@ use App\Http\Controllers\Api\Partner\SalonSetupController;
 use App\Http\Controllers\Api\Partner\ServiceController;
 use App\Http\Controllers\Api\Partner\StaffController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Partner\ManagerController;
+use App\Http\Controllers\Api\Partner\BookingController;
+use App\Http\Controllers\Api\Partner\ChangePasswordController;
+use App\Http\Controllers\Api\Partner\OfferController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -27,11 +32,26 @@ Route::prefix('partner')->group(function () {
     // only a PARTNER token can open these (a customer token gets 403)
     Route::middleware(['auth:sanctum', 'user.type:partner'])->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
+                        Route::post('change-password/send-otp', [ChangePasswordController::class, 'sendOtp'])->middleware('throttle:3,1,partner-cpw-send');
+                Route::post('change-password/verify-otp', [ChangePasswordController::class, 'verifyOtp'])->middleware('throttle:5,1,partner-cpw-verify');
+                Route::post('change-password', [ChangePasswordController::class, 'change'])->middleware('throttle:5,1,partner-cpw');
 
-        // Salon setup
+        // Salon setup (replaced in Step 3)
+        Route::get('salon-setup/info', [SalonSetupController::class, 'info']);
         Route::post('salon-setup', [SalonSetupController::class, 'store']);
         Route::post('salon/send-otp', [SalonOtpController::class, 'send']);
         Route::post('salon/verify-otp', [SalonOtpController::class, 'verify']);
+        Route::middleware('abilities:owner')->group(function () {
+            Route::get('managers', [ManagerController::class, 'index']);
+            Route::post('managers/check-availability', [ManagerController::class, 'checkAvailability']);
+            Route::post('managers', [ManagerController::class, 'store']);
+            Route::get('managers/{id}', [ManagerController::class, 'show']);
+            Route::post('managers/{id}/basic', [ManagerController::class, 'updateBasic']);
+            Route::post('managers/{id}/credentials', [ManagerController::class, 'updateCredentials']);
+            Route::post('managers/{id}/deactivate', [ManagerController::class, 'deactivate']);
+            Route::post('managers/{id}/reactivate', [ManagerController::class, 'reactivate']);
+            Route::delete('managers/{id}', [ManagerController::class, 'destroy']);
+        });
 
         // Everything below belongs to one salon (branch)
         Route::prefix('salons/{salon}')->whereNumber('salon')->group(function () {
@@ -63,7 +83,37 @@ Route::prefix('partner')->group(function () {
             Route::get('clients/{client}', [ClientController::class, 'show']);
             Route::post('clients/{client}', [ClientController::class, 'update']);
             Route::patch('clients/{client}/status', [ClientController::class, 'status']);
-        });
+            Route::get('bookings/create-check', [BookingController::class, 'createCheck']);
+                Route::get('bookings/clients', [BookingController::class, 'clients']);
+                Route::get('bookings/services', [BookingController::class, 'services']);
+                // Route::get('bookings/slots', [BookingController::class, 'slots']);
+                Route::get('bookings/staff-options', [BookingController::class, 'staffOptions']);
+                Route::post('bookings/preview', [BookingController::class, 'preview']);
+                Route::get('bookings', [BookingController::class, 'index']);
+                Route::post('bookings', [BookingController::class, 'store']);
+                Route::get('bookings/{booking}', [BookingController::class, 'show'])->whereNumber('booking');
+                Route::post('bookings/{booking}/accept', [BookingController::class, 'accept'])->whereNumber('booking');
+                Route::post('bookings/{booking}/complete', [BookingController::class, 'complete'])->whereNumber('booking');
+                Route::post('bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking');
+                Route::post('bookings/{booking}/ratings', [BookingController::class, 'rate'])->whereNumber('booking');
+                Route::delete('bookings/{booking}', [BookingController::class, 'destroy'])->whereNumber('booking');
+                Route::get('bookings/{booking}/available-services', [BookingController::class, 'availableServices'])->whereNumber('booking');
+                Route::post('bookings/{booking}/services', [BookingController::class, 'addServices'])->whereNumber('booking');
+                Route::delete('bookings/{booking}/items/{item}', [BookingController::class, 'removeItem'])->whereNumber(['booking', 'item']);
+                Route::get('bookings/{booking}/items/{item}/staff-options', [BookingController::class, 'itemStaffOptions'])->whereNumber(['booking', 'item']);
+                Route::post('bookings/{booking}/items/{item}/staff', [BookingController::class, 'changeStaff'])->whereNumber(['booking', 'item']);
+                Route::post('bookings/{booking}/discount', [BookingController::class, 'setDiscount'])->whereNumber('booking');
+                Route::delete('bookings/{booking}/discount', [BookingController::class, 'removeDiscount'])->whereNumber('booking');
+
+
+            Route::get('offers/options', [OfferController::class, 'options']);
+            Route::get('offers', [OfferController::class, 'index']);
+            Route::post('offers', [OfferController::class, 'store']);
+            Route::get('offers/{offer}', [OfferController::class, 'show'])->whereNumber('offer');
+            Route::post('offers/{offer}', [OfferController::class, 'update'])->whereNumber('offer');
+            Route::patch('offers/{offer}/status', [OfferController::class, 'status'])->whereNumber('offer');
+            Route::delete('offers/{offer}', [OfferController::class, 'destroy'])->whereNumber('offer');     
+            });
     });
 });
 

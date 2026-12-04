@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Partner;
 
 use App\Http\Controllers\Controller;
 use App\Models\OtpVerification;
+use App\Models\Partner;
 use App\Models\Salon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -13,18 +14,73 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
 class SalonSetupController extends Controller
 {
     private const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
+    /* ------------------------------------------------------------------
+     | Prefill info (call this when the Salon Setup screen opens)
+     * ------------------------------------------------------------------ */
+
+    #[OA\Get(
+        path: '/api/partner/salon-setup/info',
+        operationId: 'partnerSalonSetupInfo',
+        tags: ['Partner Salon Setup'],
+        summary: 'Tells the app whether the next salon is the main branch or a sub branch',
+        description: 'First salon = main branch (all fields editable, email OTP needed). Later salons = sub branch: business_name and email come from the main branch and must be shown read-only.',
+        security: [['bearerAuth' => []]],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Setup info',
+                content: new OA\JsonContent(properties: [
+                    new OA\Property(property: 'status', type: 'boolean', example: true),
+                    new OA\Property(property: 'data', type: 'object', properties: [
+                        new OA\Property(property: 'is_main', type: 'boolean', example: false, description: 'true = this setup creates the main branch, false = sub branch'),
+                        new OA\Property(property: 'locked_fields', type: 'array', items: new OA\Items(type: 'string'), example: ['business_name', 'email']),
+                        new OA\Property(property: 'business_name', type: 'string', nullable: true, example: 'Madonna Beauty Salon'),
+                        new OA\Property(property: 'email', type: 'string', nullable: true, example: 'madona@gmail.com'),
+                    ]),
+                ])
+            ),
+            new OA\Response(response: 401, description: 'Unauthenticated'),
+            new OA\Response(response: 403, description: 'Only owners can create branches'),
+        ]
+    )]
+    public function info(Request $request)
+    {
+        $partner = $request->user();
+
+        if ($partner->role !== Partner::ROLE_OWNER) {
+            return response()->json(['status' => false, 'message' => 'Only owners can create branches.'], 403);
+        }
+
+        $main = $this->mainBranch($partner->id);
+
+        return response()->json([
+            'status' => true,
+            'data'   => [
+                'is_main'       => !$main,
+                'locked_fields' => $main ? ['business_name', 'email'] : [],
+                'business_name' => $main?->business_name,
+                'email'         => $main?->email,
+            ],
+        ]);
+    }
+
+    /* ------------------------------------------------------------------
+     | Create salon (main branch first, sub branch afterwards)
+     * ------------------------------------------------------------------ */
+
     #[OA\Post(
         path: '/api/partner/salon-setup',
         operationId: 'partnerSalonSetup',
         tags: ['Partner Salon Setup'],
-        summary: 'Create salon (setup steps 1 to 3)',
-        description: 'Saves basic details, working hours and location in one transaction. Email and mobile OTPs are verified before saving. One salon per partner.',
+        summary: 'Create a branch (first = main branch, next ones = sub branches)',
+        description: 'Saves basic details, working hours and location in one transaction. FIRST call creates the main branch (email OTP required). Every later call creates a sub branch: business_name and email are taken from the main branch (anything sent for them is ignored) and email OTP is not needed. Mobile OTP is always required. Owners only.',
         security: [['bearerAuth' => []]],
         requestBody: new OA\RequestBody(
             required: true,
@@ -32,13 +88,13 @@ class SalonSetupController extends Controller
                 mediaType: 'multipart/form-data',
                 schema: new OA\Schema(
                     required: [
-                        'business_name', 'business_cover_images[]', 'business_type', 'email', 'email_otp',
+                        'business_cover_images[]', 'business_type',
                         'owner_name', 'mobile_number', 'mobile_otp', 'working_hours',
                         'pincode', 'country', 'state', 'city', 'locality', 'address_line',
                         'latitude', 'longitude',
                     ],
                     properties: [
-                        new OA\Property(property: 'business_name', type: 'string', example: 'Madona Beauty Salon'),
+                        new OA\Property(property: 'business_name', type: 'string', example: 'Madona Beauty Salon', description: 'Main branch only (required). Ignored for sub branches.'),
                         new OA\Property(
                             property: 'business_cover_images[]',
                             type: 'array',
@@ -46,8 +102,8 @@ class SalonSetupController extends Controller
                             items: new OA\Items(type: 'string', format: 'binary')
                         ),
                         new OA\Property(property: 'business_type', type: 'string', enum: ['unisex', 'men', 'women'], example: 'unisex'),
-                        new OA\Property(property: 'email', type: 'string', format: 'email', example: 'madona@gmail.com'),
-                        new OA\Property(property: 'email_otp', type: 'string', example: '1403'),
+                        new OA\Property(property: 'email', type: 'string', format: 'email', example: 'madona@gmail.com', description: 'Main branch only (required). Ignored for sub branches.'),
+                        new OA\Property(property: 'email_otp', type: 'string', example: '1403', description: 'Main branch only (required). Not needed for sub branches.'),
                         new OA\Property(property: 'owner_name', type: 'string', example: 'Madonna'),
                         new OA\Property(property: 'mobile_number', type: 'string', example: '9876543211'),
                         new OA\Property(property: 'mobile_otp', type: 'string', example: '1234'),
@@ -75,20 +131,21 @@ class SalonSetupController extends Controller
         responses: [
             new OA\Response(
                 response: 201,
-                description: 'Salon created',
+                description: 'Branch created (data.is_main tells which kind)',
                 content: new OA\JsonContent(properties: [
                     new OA\Property(property: 'status', type: 'boolean', example: true),
-                    new OA\Property(property: 'message', type: 'string', example: 'Salon created successfully.'),
+                    new OA\Property(property: 'message', type: 'string', example: 'Main branch created successfully.'),
                     new OA\Property(property: 'data', type: 'object'),
                 ])
             ),
             new OA\Response(response: 401, description: 'Unauthenticated'),
+            new OA\Response(response: 403, description: 'Only owners can create branches'),
             new OA\Response(
                 response: 409,
-                description: 'Salon already exists for this partner',
+                description: 'Duplicate request (double tap) or mobile already in use',
                 content: new OA\JsonContent(properties: [
                     new OA\Property(property: 'status', type: 'boolean', example: false),
-                    new OA\Property(property: 'message', type: 'string', example: 'Salon already created for this partner.'),
+                    new OA\Property(property: 'message', type: 'string', example: 'Branch could not be created. Please try again.'),
                 ])
             ),
             new OA\Response(
@@ -107,15 +164,16 @@ class SalonSetupController extends Controller
     {
         $partner = $request->user();
 
-        // 1. Duplicate check
-        if (Salon::where('partner_id', $partner->id)->exists()) {
-            return response()->json([
-                'status'  => false,
-                'message' => 'Salon already created for this partner.',
-            ], 409);
+        // 1. Owners only
+        if ($partner->role !== Partner::ROLE_OWNER) {
+            return response()->json(['status' => false, 'message' => 'Only owners can create branches.'], 403);
         }
 
-        // 2. Normalize input (Swagger sends JSON strings / single file, real app sends arrays)
+        // 2. Main or sub branch?
+        $main  = $this->mainBranch($partner->id);
+        $isSub = (bool) $main;
+
+        // 3. Normalize input (Swagger sends JSON strings / single file, real app sends arrays)
         $data = $request->all();
 
         // working_hours: accept array, JSON string, list of JSON strings, or a single object
@@ -148,8 +206,8 @@ class SalonSetupController extends Controller
         $coverImages = Arr::wrap($request->file('business_cover_images'));
         $data['business_cover_images'] = $coverImages;
 
-        // 3. Validation
-        $validator = Validator::make($data, $this->rules(), $this->messages());
+        // 4. Validation
+        $validator = Validator::make($data, $this->rules($isSub), $this->messages());
         if ($validator->fails()) {
             return response()->json([
                 'status'  => false,
@@ -158,9 +216,14 @@ class SalonSetupController extends Controller
             ], 422);
         }
 
-        // 4. OTP verification (before any write)
+        // Sub branch: business name and email are locked to the main branch
+        $businessName    = $isSub ? $main->business_name : $request->business_name;
+        $email           = $isSub ? $main->email : $request->email;
+        $emailVerifiedAt = $isSub ? ($main->email_verified_at ?? now()) : now();
+
+        // 5. OTP verification (before any write)
         $otpErrors = [];
-        if (!$this->otpIsValid('email', $request->email, $request->email_otp)) {
+        if (!$isSub && !$this->otpIsValid('email', $email, $request->email_otp)) {
             $otpErrors['email_otp'] = ['Invalid or expired email OTP.'];
         }
         if (!$this->otpIsValid('mobile', $request->mobile_number, $request->mobile_otp)) {
@@ -178,17 +241,30 @@ class SalonSetupController extends Controller
             ], 422);
         }
 
-        // 5. Save everything in one transaction
+        // 6. Save everything in one transaction
         $storedPaths = [];
 
         try {
-            $salon = DB::transaction(function () use ($request, $partner, $data, $coverImages, &$storedPaths) {
+            $salon = DB::transaction(function () use (
+                $request, $partner, $data, $coverImages, $isSub, $main,
+                $businessName, $email, $emailVerifiedAt, &$storedPaths
+            ) {
+                // Lock this partner so two taps can't both become the main branch
+                Partner::whereKey($partner->id)->lockForUpdate()->first();
+
+                $hasAny = Salon::where('partner_id', $partner->id)->exists();
+                if (!$isSub && $hasAny) {
+                    throw new \DomainException('duplicate_main');
+                }
+
                 $salon = Salon::create([
                     'partner_id'         => $partner->id,
-                    'business_name'      => $request->business_name,
+                    'is_main'            => !$isSub,
+                    'parent_salon_id'    => $isSub ? $main->id : null,
+                    'business_name'      => $businessName,
                     'business_type'      => $request->business_type,
-                    'email'              => $request->email,
-                    'email_verified_at'  => now(),
+                    'email'              => $email,
+                    'email_verified_at'  => $emailVerifiedAt,
                     'owner_name'         => $request->owner_name,
                     'mobile_number'      => $request->mobile_number,
                     'mobile_verified_at' => now(),
@@ -225,8 +301,10 @@ class SalonSetupController extends Controller
                 }
                 $salon->workingHours()->createMany($hours);
 
-                // Consume used OTPs
-                OtpVerification::where('type', 'email')->where('identifier', $request->email)->delete();
+                // Consume used OTPs (email OTP only exists for the main branch)
+                if (!$isSub) {
+                    OtpVerification::where('type', 'email')->where('identifier', $email)->delete();
+                }
                 $mobiles = array_filter([$request->mobile_number, $request->alternative_number]);
                 OtpVerification::where('type', 'mobile')->whereIn('identifier', $mobiles)->delete();
 
@@ -237,11 +315,12 @@ class SalonSetupController extends Controller
                 Storage::disk('public')->delete($path);
             }
 
-            // Unique constraint hit (double tap / race condition)
-            if ($e instanceof QueryException && $e->getCode() === '23000') {
+            // Double tap / race condition
+            if ($e instanceof \DomainException
+                || ($e instanceof QueryException && $e->getCode() === '23000')) {
                 return response()->json([
                     'status'  => false,
-                    'message' => 'Salon already exists for this partner, or email/mobile is already in use.',
+                    'message' => 'Branch could not be created. Please try again.',
                 ], 409);
             }
 
@@ -249,7 +328,7 @@ class SalonSetupController extends Controller
 
             return response()->json([
                 'status'  => false,
-                'message' => 'Something went wrong while creating the salon.',
+                'message' => 'Something went wrong while creating the branch.',
             ], 500);
         }
 
@@ -257,21 +336,27 @@ class SalonSetupController extends Controller
 
         return response()->json([
             'status'  => true,
-            'message' => 'Salon created successfully.',
+            'message' => $salon->is_main ? 'Main branch created successfully.' : 'Sub branch created successfully.',
             'data'    => $this->formatSalon($salon),
         ], 201);
     }
 
-    private function rules(): array
+    /* ------------------------------------------------------------------
+     | Helpers
+     * ------------------------------------------------------------------ */
+
+    private function mainBranch(int $partnerId): ?Salon
     {
-        return [
-            // Step 1
-            'business_name'           => 'required|string|max:150',
+        return Salon::where('partner_id', $partnerId)->where('is_main', true)->first();
+    }
+
+    private function rules(bool $isSub): array
+    {
+        $rules = [
+            // Step 1 (shared)
             'business_cover_images'   => 'required|array|min:1|max:12',
             'business_cover_images.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
             'business_type'           => 'required|in:unisex,men,women',
-            'email'                   => 'required|email:rfc|max:150|unique:salons,email',
-            'email_otp'               => 'required|digits:4',
             'owner_name'              => 'required|string|max:100',
             'mobile_number'           => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:salons,mobile_number'],
             'mobile_otp'              => 'required|digits:4',
@@ -296,6 +381,20 @@ class SalonSetupController extends Controller
             'latitude'     => 'required|numeric|between:-90,90',
             'longitude'    => 'required|numeric|between:-180,180',
         ];
+
+        // Main branch only: business name + email (+ email OTP). Sub branches inherit them.
+        if (!$isSub) {
+            $rules += [
+                'business_name' => 'required|string|max:150',
+                'email'         => [
+                    'required', 'email:rfc', 'max:150',
+                    Rule::unique('salons', 'email')->where('is_main', true),
+                ],
+                'email_otp'     => 'required|digits:4',
+            ];
+        }
+
+        return $rules;
     }
 
     private function messages(): array
@@ -347,6 +446,8 @@ class SalonSetupController extends Controller
         return [
             'id'                 => $salon->id,
             'partner_id'         => $salon->partner_id,
+            'is_main'            => (bool) $salon->is_main,
+            'parent_salon_id'    => $salon->parent_salon_id,
             'business_name'      => $salon->business_name,
             'business_type'      => $salon->business_type,
             'email'              => $salon->email,

@@ -3,16 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SalonCoverImage extends Model
 {
-    protected $fillable = [
-        'salon_id',
-        'image_path',
-        'sort_order',
-    ];
+    protected $table = 'salon_cover_images';
 
-    public function salon()
+    protected $fillable = ['salon_id', 'image_path', 'sort_order'];
+
+    public function salon(): BelongsTo
     {
         return $this->belongsTo(Salon::class);
     }

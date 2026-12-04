@@ -22,44 +22,45 @@ class StaffController extends Controller
 {
     use ResolvesSalon;
 
-   #[OA\Get(
-    path: '/api/partner/salons/{salon}/staff-roles',
-    operationId: 'partnerStaffRoles',
-    tags: ['Partner Staff'],
-    summary: 'Get salon-specific staff roles',
-    security: [['sanctum' => []]],
-    parameters: [
-        new OA\Parameter(
-            name: 'salon',
-            in: 'path',
-            required: true,
-                schema: new OA\Schema(type: 'integer')
-            )
+  #[OA\Get(
+        path: '/api/partner/salons/{salon}/staff-roles',
+        operationId: 'partnerStaffRoles',
+        tags: ['Partner Staff'],
+        summary: 'Staff roles for this salon: common roles + roles added by this salon (Others is always last)',
+        security: [['sanctum' => []]],
+        parameters: [
+            new OA\Parameter(name: 'salon', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
         ],
         responses: [
             new OA\Response(response: 200, description: 'Staff roles'),
-            new OA\Response(response: 404, description: 'Salon not found')
+            new OA\Response(response: 404, description: 'Salon not found'),
         ]
     )]
     public function roles(Request $request, int $salon)
     {
         $salon = $this->ownedSalon($request, $salon);
 
-        $roles = SalonStaffRole::where('salon_id', $salon->id)
-            ->where('is_active', true)
-            ->orderBy('name')
+        $roles = SalonStaffRole::where('is_active', true)
+            ->where(function ($q) use ($salon) {
+                $q->whereNull('salon_id')            // common roles
+                  ->orWhere('salon_id', $salon->id); // this salon's own roles
+            })
+            ->orderByRaw("CASE WHEN name = 'Others' THEN 1 ELSE 0 END") // Others last
+            ->orderByRaw('salon_id IS NULL DESC')                      // common first, then this salon's
+            ->orderBy('id')
             ->get()
-            ->map(fn ($role) => [
-                'value' => $role->id,
-                'label' => $role->name,
+            ->unique(fn ($r) => mb_strtolower($r->name)) // hides old per-salon copies of the defaults
+            ->map(fn ($r) => [
+                'id'     => $r->id,
+                'label'     => $r->name,
+                'is_custom' => $r->salon_id !== null && mb_strtolower($r->name) !== 'others',
+                'is_other'  => mb_strtolower($r->name) === 'others',
             ])
             ->values();
 
         return response()->json([
             'status' => true,
-            'data' => [
-                'roles' => $roles,
-            ],
+            'data'   => ['roles' => $roles],
         ]);
     }
 
@@ -127,8 +128,6 @@ class StaffController extends Controller
 
         return response()->json(['status' => true, 'data' => $staff->toApiArray(true)]);
     }
-
-    
     #[OA\Post(
         path: '/api/partner/salons/{salon}/staff',
         operationId: 'partnerStaffCreate',
@@ -136,67 +135,33 @@ class StaffController extends Controller
         summary: 'Create staff (all 4 steps in one call)',
         security: [['sanctum' => []]],
         parameters: [
-            new OA\Parameter(
-                name: 'salon',
-                in: 'path',
-                required: true,
-                schema: new OA\Schema(type: 'integer')
-            )
+            new OA\Parameter(name: 'salon', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
         ],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\MediaType(
                 mediaType: 'multipart/form-data',
                 schema: new OA\Schema(
-                    required: [
-                        'name',
-                        'role',
-                        'gender',
-                        'service_ids',
-                        'working_hours'
-                    ],
+                    required: ['name', 'role', 'gender', 'service_ids', 'working_hours'],
                     properties: [
-                        new OA\Property(
-                            property: 'name',
-                            type: 'string',
-                            example: 'Jasmine Rose'
-                        ),
+                        new OA\Property(property: 'name', type: 'string', example: 'Jasmine Rose'),
                         new OA\Property(
                             property: 'role',
                             type: 'integer',
-                            description: 'Role ID from salon_staff_roles table',
+                            description: 'Role ID from GET staff-roles (common role, this salon\'s own role, or the Others role)',
                             example: 2
                         ),
                         new OA\Property(
                             property: 'other_role',
                             type: 'string',
                             nullable: true,
-                            description: 'Required only when selected role is Others',
+                            description: 'Required only when the selected role is Others. It is saved as a new role for THIS salon only and shows up in GET staff-roles next time.',
                             example: 'Senior Colorist'
                         ),
-                        new OA\Property(
-                            property: 'gender',
-                            type: 'string',
-                            enum: ['men', 'women'],
-                            example: 'women'
-                        ),
-                        new OA\Property(
-                            property: 'phone',
-                            type: 'string',
-                            nullable: true,
-                            example: '9988776655'
-                        ),
-                        new OA\Property(
-                            property: 'email',
-                            type: 'string',
-                            nullable: true,
-                            example: 'jasmine@gmail.com'
-                        ),
-                        new OA\Property(
-                            property: 'photo',
-                            type: 'string',
-                            format: 'binary'
-                        ),
+                        new OA\Property(property: 'gender', type: 'string', enum: ['men', 'women'], example: 'women'),
+                        new OA\Property(property: 'phone', type: 'string', nullable: true, example: '9988776655'),
+                        new OA\Property(property: 'email', type: 'string', nullable: true, example: 'jasmine@gmail.com'),
+                        new OA\Property(property: 'photo', type: 'string', format: 'binary'),
                         new OA\Property(
                             property: 'service_ids',
                             type: 'string',
@@ -216,7 +181,7 @@ class StaffController extends Controller
         responses: [
             new OA\Response(response: 201, description: 'Staff added'),
             new OA\Response(response: 404, description: 'Salon not found'),
-            new OA\Response(response: 422, description: 'Validation error / role or timing mismatch')
+            new OA\Response(response: 422, description: 'Validation error / role or timing mismatch'),
         ]
     )]
     public function store(Request $request, int $salon)
@@ -226,10 +191,12 @@ class StaffController extends Controller
         // Validate request, services and working hours
         $data = $this->validated($request, $salon);
 
-        // Get salon-specific active role
+        // The role must be a common role or one of this salon's own roles
         $selectedRole = SalonStaffRole::where('id', $data['role'])
-            ->where('salon_id', $salon->id)
             ->where('is_active', true)
+            ->where(function ($q) use ($salon) {
+                $q->whereNull('salon_id')->orWhere('salon_id', $salon->id);
+            })
             ->first();
 
         if (!$selectedRole) {
@@ -238,26 +205,31 @@ class StaffController extends Controller
             ]);
         }
 
-        // Handle Others role
-        $otherRole = null;
+        // "Others": the typed role becomes a new role of this salon
+        $isOthers   = mb_strtolower($selectedRole->name) === 'others';
+        $customName = null;
 
-        if ($selectedRole->name === 'Others') {
+        if ($isOthers) {
+            $customName = trim(preg_replace('/\s+/', ' ', $data['other_role'] ?? ''));
 
-            $otherRole = trim($data['other_role'] ?? '');
-
-            if ($otherRole === '') {
+            if ($customName === '') {
                 throw ValidationException::withMessages([
                     'other_role' => ['Please enter the other staff role.'],
                 ]);
             }
 
-            if (mb_strlen($otherRole) > 100) {
+            if (mb_strlen($customName) > 100) {
                 throw ValidationException::withMessages([
                     'other_role' => ['Other role must not exceed 100 characters.'],
                 ]);
             }
-        } elseif (!empty($data['other_role'])) {
 
+            if (mb_strtolower($customName) === 'others') {
+                throw ValidationException::withMessages([
+                    'other_role' => ['Please enter a specific role name.'],
+                ]);
+            }
+        } elseif (!empty($data['other_role'])) {
             throw ValidationException::withMessages([
                 'other_role' => ['Other role is only allowed when role is Others.'],
             ]);
@@ -266,33 +238,26 @@ class StaffController extends Controller
         $stored = null;
 
         try {
+            $staff = DB::transaction(function () use ($request, $salon, $data, $selectedRole, $isOthers, $customName, &$stored) {
 
-            $staff = DB::transaction(function () use (
-                $request,
-                $salon,
-                $data,
-                $selectedRole,
-                $otherRole,
-                &$stored
-            ) {
+                // Custom role is created inside the transaction, so it is rolled back if the staff fails
+                $role = $isOthers
+                    ? $this->findOrCreateSalonRole($salon, $customName)
+                    : $selectedRole;
 
                 $attrs = [
                     'name'       => trim($data['name']),
-                    'role_id'    => $selectedRole->id,
-                    'other_role' => $otherRole ?? "",
+                    'role_id'    => $role->id,
+                    'other_role' => '', // the role name now lives in salon_staff_roles
                     'gender'     => $data['gender'],
-                    'phone'      => $data['phone'] ?? "",
-                    'email'      => $data['email'] ?? "",
+                    'phone'      => $data['phone'] ?? '',
+                    'email'      => $data['email'] ?? '',
                     'is_active'  => true,
                 ];
 
                 // Upload staff photo
                 if ($request->hasFile('photo')) {
-
-                    $stored = $request->file('photo')->store(
-                        "salons/{$salon->id}/staff",
-                        'public'
-                    );
+                    $stored = $request->file('photo')->store("salons/{$salon->id}/staff", 'public');
 
                     if (!$stored) {
                         throw new \RuntimeException('Staff photo upload failed.');
@@ -308,15 +273,11 @@ class StaffController extends Controller
                 $staff->services()->sync($data['service_ids']);
 
                 // Save staff working hours
-                $staff->workingHours()->createMany(
-                    $this->hoursRows($data['working_hours'])
-                );
+                $staff->workingHours()->createMany($this->hoursRows($data['working_hours']));
 
                 return $staff;
             });
-
         } catch (\Throwable $e) {
-
             // Remove uploaded photo if database transaction fails
             if ($stored) {
                 Storage::disk('public')->delete($stored);
@@ -325,20 +286,42 @@ class StaffController extends Controller
             throw $e;
         }
 
-        // Return staff details
         return response()->json([
             'status'  => true,
             'message' => 'Staff added successfully',
-            'data'    => $staff->load([
-                'staffRole',
-                'services.category',
-                'workingHours'
-            ])->toApiArray(true),
+            'data'    => $staff->load(['staffRole', 'services.category', 'workingHours'])->toApiArray(true),
         ], 201);
     }
 
-    
-    #[OA\Post(
+    /**
+     * Reuses a common role or this salon's role with the same name (case-insensitive),
+     * otherwise creates a role for THIS salon only.
+     * Use the same method in update() when the staff's role is changed to Others.
+     */
+    private function findOrCreateSalonRole(Salon $salon, string $name): SalonStaffRole
+    {
+        $existing = SalonStaffRole::where(function ($q) use ($salon) {
+                $q->whereNull('salon_id')->orWhere('salon_id', $salon->id);
+            })
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->orderByRaw('salon_id IS NULL DESC')
+            ->first();
+
+        if ($existing) {
+            if (!$existing->is_active && $existing->salon_id === $salon->id) {
+                $existing->update(['is_active' => true]);
+            }
+
+            return $existing;
+        }
+
+        return SalonStaffRole::create([
+            'salon_id'  => $salon->id,
+            'name'      => $name,
+            'is_active' => true,
+        ]);
+    }
+     #[OA\Post(
         path: '/api/partner/salons/{salon}/staff/{staff}',
         operationId: 'partnerStaffUpdate',
         tags: ['Partner Staff'],
@@ -940,33 +923,60 @@ class StaffController extends Controller
         return $data;
     }
 
-    private function decodeList(mixed $value): ?array
-    {
-        if (is_string($value)) {
-            $decoded = json_decode($value, true);
-            $value   = json_last_error() === JSON_ERROR_NONE
-                ? $decoded
-                : array_filter(array_map('trim', explode(',', $value)), 'strlen');
-        }
-
-        return is_array($value) ? $value : null;
+    /** Accepts array, "[4]", "\"[4]\"", "4", "1,2,3" or a JSON object. Returns null if it can't be read. */
+private function decodeList($value): ?array
+{
+    if (is_array($value)) {
+        return $value;
     }
+
+    if (!is_string($value)) {
+        return null;
+    }
+
+    $value = trim($value);
+    if ($value === '') {
+        return null;
+    }
+
+    $decoded = json_decode($value, true);
+
+    // double-encoded: "\"[4]\"" decodes to the string "[4]"
+    if (is_string($decoded)) {
+        $decoded = json_decode($decoded, true);
+    }
+
+    if (is_array($decoded)) {
+        return $decoded;
+    }
+
+    if (is_int($decoded) || is_float($decoded)) {   // "4"
+        return [$decoded];
+    }
+
+    if (preg_match('/^\d+(\s*,\s*\d+)*$/', $value)) { // "1,2,3"
+        return array_map('intval', explode(',', $value));
+    }
+
+    return null;
+}
 
     private function validated(Request $request, Salon $salon, ?int $ignoreId = null): array
     {
         $update   = $ignoreId !== null;
         $required = $update ? 'sometimes' : 'required';
-        $input    = $this->normalize($request);
-
+        $input = $this->normalize($request);
         $validator = Validator::make($input, [
             'name'        => [$required, 'string', 'max:100'],
-            'role' => [
-                $required,
-                'integer',
-                Rule::exists('salon_staff_roles', 'id')
-                    ->where('salon_id', $salon->id)
-                    ->where('is_active', true),
-            ],
+          'role' => [
+                    'required',
+                    'integer',
+                    Rule::exists('salon_staff_roles', 'id')
+                        ->where('is_active', true)
+                        ->where(function ($q) use ($salon) {
+                            $q->whereNull('salon_id')->orWhere('salon_id', $salon->id);
+                        }),
+                ],
 
             'other_role' => [
                 'nullable',
