@@ -22,6 +22,7 @@ return [
             'routes' => [
                 'api'  => 'api/documentation/partner',
                 'docs' => 'docs/partner',
+                'oauth2_callback' => 'api/partner/oauth2-callback',
             ],
 
             'paths' => [
@@ -62,6 +63,7 @@ return [
             'routes' => [
                 'api'  => 'api/documentation/customer',
                 'docs' => 'docs/customer',
+                'oauth2_callback' => 'api/customer/oauth2-callback',
             ],
 
             'paths' => [
