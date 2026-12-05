@@ -232,6 +232,1363 @@
                     }
                 ]
             }
+        },
+        "/api/customer/salons": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Browse salons",
+                "operationId": "customerSalons",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "city",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "business_type",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "unisex",
+                                "men",
+                                "women"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 50,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Salon results"
+                    },
+                    "401": {
+                        "description": "Unauthenticated or non-customer token"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/search": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Search customer services and categories",
+                "operationId": "customerSearchServices",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches service, category, salon name, or location",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "city",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "business_type",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "unisex",
+                                "men",
+                                "women"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort_by",
+                        "in": "query",
+                        "description": "nearest_first requires latitude and longitude; top_rated sorts by saved customer ratings",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "nearest_first",
+                                "top_rated"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "latitude",
+                        "in": "query",
+                        "schema": {
+                            "type": "number",
+                            "format": "float"
+                        }
+                    },
+                    {
+                        "name": "longitude",
+                        "in": "query",
+                        "schema": {
+                            "type": "number",
+                            "format": "float"
+                        }
+                    },
+                    {
+                        "name": "min_rating",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 5,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "for_whom",
+                        "in": "query",
+                        "description": "Comma separated: women,kids,men",
+                        "schema": {
+                            "type": "string",
+                            "example": "women,kids"
+                        }
+                    },
+                    {
+                        "name": "min_price",
+                        "in": "query",
+                        "schema": {
+                            "type": "number",
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "max_price",
+                        "in": "query",
+                        "schema": {
+                            "type": "number",
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "open_now",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 50,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Matching categories and services"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Get salon details and working hours",
+                "operationId": "customerSalonDetail",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Salon details"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/report-reasons": {
+            "get": {
+                "tags": [
+                    "Customer Salon Reports"
+                ],
+                "summary": "List reasons a customer can report a salon for",
+                "operationId": "customerSalonReportReasons",
+                "responses": {
+                    "200": {
+                        "description": "Report reason codes and labels"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}/reports": {
+            "post": {
+                "tags": [
+                    "Customer Salon Reports"
+                ],
+                "summary": "Report a salon",
+                "operationId": "customerSalonReport",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "reason"
+                                ],
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                            "service_not_provided",
+                                            "professional_arrived_late",
+                                            "wrong_service_provided",
+                                            "misbehavior",
+                                            "unprofessional_behaviour",
+                                            "cleanliness_issue",
+                                            "booking_marked_completed_without_service",
+                                            "other"
+                                        ]
+                                    },
+                                    "details": {
+                                        "description": "Required when reason is other",
+                                        "type": "string",
+                                        "maxLength": 1000
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Report submitted"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    },
+                    "409": {
+                        "description": "This customer has already reported this salon"
+                    },
+                    "422": {
+                        "description": "Invalid reason or missing details for other"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}/services": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "List active salon services grouped by category",
+                "operationId": "customerSalonServices",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Service categories and services"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}/slots": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "List start times that can fit the selected services",
+                "description": "Return start times where every selected service can be staffed.",
+                "operationId": "customerSalonSlots",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-10"
+                        }
+                    },
+                    {
+                        "name": "service_ids",
+                        "in": "query",
+                        "description": "Ordered service IDs; send an array or comma-separated IDs.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "1,2"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Available and unavailable start times"
+                    },
+                    "422": {
+                        "description": "Invalid date or service selection"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}/staff-options": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "List professionals and availability for each selected service",
+                "operationId": "customerSalonStaffOptions",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "time",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "16:00"
+                        }
+                    },
+                    {
+                        "name": "service_ids",
+                        "in": "query",
+                        "description": "Ordered service IDs; send an array or comma-separated IDs.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "1,2"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Professionals per service with availability"
+                    },
+                    "422": {
+                        "description": "Invalid date, time, or service selection"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}/bookings/preview": {
+            "post": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Validate a booking and return its schedule and price without saving",
+                "operationId": "customerBookingPreview",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "date",
+                                    "time",
+                                    "services"
+                                ],
+                                "properties": {
+                                    "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "example": "2026-12-10"
+                                    },
+                                    "time": {
+                                        "type": "string",
+                                        "example": "16:00"
+                                    },
+                                    "services": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "service_id",
+                                                "staff_id"
+                                            ],
+                                            "properties": {
+                                                "service_id": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "staff_id": {
+                                                    "type": "integer",
+                                                    "example": 3
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Salon, service schedule, and price breakdown"
+                    },
+                    "422": {
+                        "description": "Validation or availability error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}/bookings": {
+            "post": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Create an online booking request for salon acceptance",
+                "operationId": "customerBookingCreate",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "date",
+                                    "time",
+                                    "services"
+                                ],
+                                "properties": {
+                                    "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "example": "2026-12-10"
+                                    },
+                                    "time": {
+                                        "type": "string",
+                                        "example": "16:00"
+                                    },
+                                    "services": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "service_id",
+                                                "staff_id"
+                                            ],
+                                            "properties": {
+                                                "service_id": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "staff_id": {
+                                                    "type": "integer",
+                                                    "example": 3
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Online booking request created with pending status"
+                    },
+                    "401": {
+                        "description": "Unauthenticated or non-customer token"
+                    },
+                    "422": {
+                        "description": "Validation or availability error"
+                    },
+                    "429": {
+                        "description": "Too many booking requests"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/bookings": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "List the authenticated customer’s bookings",
+                "operationId": "customerBookings",
+                "parameters": [
+                    {
+                        "name": "tab",
+                        "in": "query",
+                        "description": "Booking list tab",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "all",
+                                "pending",
+                                "upcoming",
+                                "completed",
+                                "cancelled"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "pending",
+                                "confirmed",
+                                "completed",
+                                "cancelled"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "source",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "online",
+                                "manual"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "Filter to one date (Y-m-d)",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 50,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Customer booking list"
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/bookings/{booking}": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Get one of the authenticated customer’s bookings",
+                "operationId": "customerBookingDetail",
+                "parameters": [
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Booking details"
+                    },
+                    "404": {
+                        "description": "Booking not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/bookings/{booking}/rebook": {
+            "get": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Get the original salon and still-active services to start a rebooking",
+                "operationId": "customerBookingRebookOptions",
+                "parameters": [
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Rebooking details and reusable service IDs"
+                    },
+                    "404": {
+                        "description": "Booking not found"
+                    },
+                    "409": {
+                        "description": "Booking is not completed or cancelled"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/bookings/{booking}/cancel": {
+            "post": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Cancel a pending online booking, or a confirmed one at least 3 hours before its start",
+                "operationId": "customerBookingCancel",
+                "parameters": [
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "reason"
+                                ],
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                            "change_of_plans",
+                                            "booked_by_mistake",
+                                            "time_not_suitable",
+                                            "found_another_salon",
+                                            "price_concern",
+                                            "other"
+                                        ]
+                                    },
+                                    "other_reason": {
+                                        "description": "Required when reason is other",
+                                        "type": "string",
+                                        "maxLength": 500
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Booking cancelled"
+                    },
+                    "404": {
+                        "description": "Booking not found"
+                    },
+                    "409": {
+                        "description": "Booking cannot be cancelled or the three-hour window has closed"
+                    },
+                    "422": {
+                        "description": "Cancellation reason is invalid"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/bookings/{booking}/ratings": {
+            "post": {
+                "tags": [
+                    "Customer Booking"
+                ],
+                "summary": "Rate every service in a completed online booking and leave a review",
+                "operationId": "customerBookingRate",
+                "parameters": [
+                    {
+                        "name": "booking",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "ratings"
+                                ],
+                                "properties": {
+                                    "ratings": {
+                                        "description": "Submit one rating for every service item in the booking.",
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "item_id",
+                                                "rating"
+                                            ],
+                                            "properties": {
+                                                "item_id": {
+                                                    "type": "integer",
+                                                    "example": 12
+                                                },
+                                                "rating": {
+                                                    "type": "integer",
+                                                    "example": 5,
+                                                    "maximum": 5,
+                                                    "minimum": 1
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "review": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "maxLength": 1000
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Ratings saved"
+                    },
+                    "404": {
+                        "description": "Booking not found"
+                    },
+                    "409": {
+                        "description": "Booking is not eligible for rating or has already been rated"
+                    },
+                    "422": {
+                        "description": "Every booking service must have one valid rating"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/home": {
+            "get": {
+                "tags": [
+                    "Customer Home"
+                ],
+                "summary": "Get home categories, top-rated salons, and recently completed salons",
+                "operationId": "customerHome",
+                "responses": {
+                    "200": {
+                        "description": "Customer home page data"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/salons/{salon}/reviews": {
+            "get": {
+                "tags": [
+                    "Customer Home"
+                ],
+                "summary": "Get salon rating summary and customer reviews",
+                "operationId": "customerSalonReviews",
+                "parameters": [
+                    {
+                        "name": "salon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 50,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Salon rating summary and review list"
+                    },
+                    "404": {
+                        "description": "Salon not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/profile": {
+            "get": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Get the authenticated customer profile",
+                "operationId": "customerProfile",
+                "responses": {
+                    "200": {
+                        "description": "Customer profile"
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Update customer full name and birthday",
+                "operationId": "customerProfileUpdate",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Alexandria",
+                                        "maxLength": 100
+                                    },
+                                    "birthday": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "example": "1990-06-20",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Profile updated"
+                    },
+                    "422": {
+                        "description": "Invalid profile data"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/profile/looking-for": {
+            "get": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Get customer service audience preferences",
+                "operationId": "customerLookingForShow",
+                "responses": {
+                    "200": {
+                        "description": "Selected audience values"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Save customer service audience preferences",
+                "operationId": "customerLookingForUpdate",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "looking_for"
+                                ],
+                                "properties": {
+                                    "looking_for": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "men",
+                                                "women",
+                                                "kids",
+                                                "everyone"
+                                            ]
+                                        },
+                                        "example": [
+                                            "women",
+                                            "kids"
+                                        ],
+                                        "maxItems": 4,
+                                        "minItems": 1
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Preferences saved"
+                    },
+                    "422": {
+                        "description": "Invalid or duplicate preferences"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/profile/photo": {
+            "post": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Upload or replace customer profile photo",
+                "operationId": "customerProfilePhoto",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "photo"
+                                ],
+                                "properties": {
+                                    "photo": {
+                                        "description": "JPG, PNG, or WebP; maximum 5 MB",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Photo saved"
+                    },
+                    "422": {
+                        "description": "Invalid image"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/profile/email/request-otp": {
+            "post": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Send a verification code to a new email address",
+                "operationId": "customerProfileEmailRequestOtp",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "alex@example.com"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Email verification code sent"
+                    },
+                    "422": {
+                        "description": "Email is invalid or already used"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/profile/email/verify-otp": {
+            "post": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Verify and save the customer email address",
+                "operationId": "customerProfileEmailVerifyOtp",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email",
+                                    "otp"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "alex@example.com"
+                                    },
+                                    "otp": {
+                                        "type": "string",
+                                        "example": "1234"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Email verified and saved"
+                    },
+                    "422": {
+                        "description": "Invalid or expired code"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/profile/mobile/request-otp": {
+            "post": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Send a code to a new mobile number (change limited to once every 30 days)",
+                "operationId": "customerProfileMobileRequestOtp",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "mobile"
+                                ],
+                                "properties": {
+                                    "country_code": {
+                                        "type": "string",
+                                        "example": "+91"
+                                    },
+                                    "mobile": {
+                                        "type": "string",
+                                        "example": "9876543210"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Mobile verification code sent"
+                    },
+                    "409": {
+                        "description": "Mobile change cooldown is active"
+                    },
+                    "422": {
+                        "description": "Mobile number is invalid or already used"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/customer/profile/mobile/verify-otp": {
+            "post": {
+                "tags": [
+                    "Customer Profile"
+                ],
+                "summary": "Verify and save a new customer mobile number",
+                "operationId": "customerProfileMobileVerifyOtp",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "mobile",
+                                    "otp"
+                                ],
+                                "properties": {
+                                    "country_code": {
+                                        "type": "string",
+                                        "example": "+91"
+                                    },
+                                    "mobile": {
+                                        "type": "string",
+                                        "example": "9876543210"
+                                    },
+                                    "otp": {
+                                        "type": "string",
+                                        "example": "1234"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Mobile number changed"
+                    },
+                    "409": {
+                        "description": "Mobile change cooldown is active"
+                    },
+                    "422": {
+                        "description": "Invalid or expired code"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
         }
     },
     "components": {
@@ -248,6 +1605,22 @@
         {
             "name": "Customer Auth",
             "description": "Customer Auth"
+        },
+        {
+            "name": "Customer Booking",
+            "description": "Customer Booking"
+        },
+        {
+            "name": "Customer Salon Reports",
+            "description": "Customer Salon Reports"
+        },
+        {
+            "name": "Customer Home",
+            "description": "Customer Home"
+        },
+        {
+            "name": "Customer Profile",
+            "description": "Customer Profile"
         }
     ]
 }

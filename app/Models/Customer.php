@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
-class Customer extends Model
+class Customer extends Authenticatable
 {
     use HasApiTokens;
 
     protected $fillable = [
         'name', 'country_code', 'mobile', 'mobile_verified_at',
-        'email', 'gender', 'birthday', 'photo',
+        'email', 'gender', 'birthday', 'photo', 'mobile_changed_at', 'looking_for',
         'otp', 'otp_expires_at', 'otp_attempts',
         'device_id', 'device_token', 'device_type', 'app_version',
         'is_active',
@@ -22,8 +22,10 @@ class Customer extends Model
 
     protected $casts = [
         'mobile_verified_at' => 'datetime',
+        'mobile_changed_at'  => 'datetime',
         'otp_expires_at'     => 'datetime',
         'birthday'           => 'date',
+        'looking_for'        => 'array',
         'is_active'          => 'boolean',
     ];
 
@@ -39,6 +41,7 @@ class Customer extends Model
             ],
             'email'     => $this->email,
             'gender'    => $this->gender,
+            'looking_for' => $this->looking_for ?? [],
             'birthday'  => $this->birthday?->format('Y-m-d'),
             'photo_url' => $this->photo ? Storage::disk('public')->url($this->photo) : null,
         ];

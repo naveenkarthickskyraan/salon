@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\Customer\AuthController as CustomerAuthController;
+use App\Http\Controllers\Api\Customer\BookingController as CustomerBookingController;
+use App\Http\Controllers\Api\Customer\ProfileController as CustomerProfileController;
+use App\Http\Controllers\Api\Customer\HomeController as CustomerHomeController;
 use App\Http\Controllers\Api\Partner\AuthController;
 use App\Http\Controllers\Api\Partner\CategoryController;
 use App\Http\Controllers\Api\Partner\ClientController;
@@ -131,5 +134,34 @@ Route::prefix('customer')->group(function () {
     // only a CUSTOMER token can open these
     Route::middleware(['auth:sanctum', 'user.type:customer'])->group(function () {
         Route::post('logout', [CustomerAuthController::class, 'logout']);
+        Route::get('profile', [CustomerProfileController::class, 'show']);
+        Route::patch('profile', [CustomerProfileController::class, 'update']);
+        Route::get('profile/looking-for', [CustomerProfileController::class, 'lookingFor']);
+        Route::put('profile/looking-for', [CustomerProfileController::class, 'updateLookingFor']);
+        Route::post('profile/photo', [CustomerProfileController::class, 'photo']);
+        Route::post('profile/email/request-otp', [CustomerProfileController::class, 'requestEmailOtp'])->middleware('throttle:3,1,customer-profile-email-otp');
+        Route::post('profile/email/verify-otp', [CustomerProfileController::class, 'verifyEmailOtp'])->middleware('throttle:5,1,customer-profile-email-verify');
+        Route::post('profile/mobile/request-otp', [CustomerProfileController::class, 'requestMobileOtp'])->middleware('throttle:3,1,customer-profile-mobile-otp');
+        Route::post('profile/mobile/verify-otp', [CustomerProfileController::class, 'verifyMobileOtp'])->middleware('throttle:5,1,customer-profile-mobile-verify');
+
+        Route::get('report-reasons', [CustomerBookingController::class, 'reportReasons']);
+        Route::get('home', [CustomerHomeController::class, 'index']);
+        Route::get('search', [CustomerBookingController::class, 'search']);
+        Route::get('salons', [CustomerBookingController::class, 'salons']);
+        Route::get('salons/{salon}', [CustomerBookingController::class, 'showSalon'])->whereNumber('salon');
+        Route::get('salons/{salon}/reviews', [CustomerHomeController::class, 'reviews'])->whereNumber('salon');
+        Route::post('salons/{salon}/reports', [CustomerBookingController::class, 'reportSalon'])
+            ->whereNumber('salon')->middleware('throttle:5,1,customer-salon-report');
+        Route::get('salons/{salon}/services', [CustomerBookingController::class, 'services'])->whereNumber('salon');
+        Route::get('salons/{salon}/slots', [CustomerBookingController::class, 'slots'])->whereNumber('salon');
+        Route::get('salons/{salon}/staff-options', [CustomerBookingController::class, 'staffOptions'])->whereNumber('salon');
+        Route::post('salons/{salon}/bookings/preview', [CustomerBookingController::class, 'preview'])->whereNumber('salon');
+        Route::post('salons/{salon}/bookings', [CustomerBookingController::class, 'store'])
+            ->whereNumber('salon')->middleware('throttle:10,1,customer-booking-create');
+        Route::get('bookings', [CustomerBookingController::class, 'index']);
+        Route::get('bookings/{booking}', [CustomerBookingController::class, 'show'])->whereNumber('booking');
+        Route::get('bookings/{booking}/rebook', [CustomerBookingController::class, 'rebook'])->whereNumber('booking');
+        Route::post('bookings/{booking}/cancel', [CustomerBookingController::class, 'cancel'])->whereNumber('booking');
+        Route::post('bookings/{booking}/ratings', [CustomerBookingController::class, 'rate'])->whereNumber('booking');
     });
 });
